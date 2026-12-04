@@ -1,0 +1,112 @@
+# Pentágono TwinPark — infraestrutura do protótipo (Momento 3)
+# Arranque:  docker compose up -d
+# Estado:    docker compose ps
+# Paragem:   docker compose down        (apaga também os dados: docker compose down -v)
+#
+# Nesta primeira etapa a autenticação SASL/TLS e as ACL do Kafka estão desligadas;
+# ativam-se num passo próprio (secção 7.6 e Tabela 28 do relatório).
+
+name: pentagono-twinpark
+
+services:
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: kafka
+    ports:
+      - "9094:9094"            # acesso a partir do Mac (go run): localhost:9094
+    environment:
+      CLUSTER_ID: "GmDEarrzQ8-tBviyN5mqRg"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller          # um só nó KRaft (Tabela A7)
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: INTERNA://:9092,CONTROLLER://:9093,EXTERNA://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:9092,EXTERNA://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNA:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNA
+      KAFKA_NUM_PARTITIONS: 2                          # política: 2 partições iniciais (Anexo A.8)
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"         # só existem os tópicos da Tabela 28
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - dados-kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  kafka-init:                  # cria os tópicos e termina
+    image: apache/kafka:4.3.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "/scripts/criar_topicos.sh"]
+    environment:
+      BOOTSTRAP: kafka:9092
+    volumes:
+      - ./scripts:/scripts:ro
+    restart: "no"
+
+  mysql-operacional:
+    image: mysql:9.7
+    container_name: mysql-operacional
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      C9_DB_PASSWORD: ${C9_DB_PASSWORD}
+    volumes:
+      - dados-mysql-operacional:/var/lib/mysql
+      - ./sql/operacional:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  mysql-simulacao:             # instância separada (RNF10)
+    image: mysql:9.7
+    container_name: mysql-simulacao
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      C7_DB_PASSWORD: ${C7_DB_PASSWORD}
+    volumes:
+      - dados-mysql-simulacao:/var/lib/mysql
+      - ./sql/simulacao:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Serviços Go (descomentar à medida que forem implementados).
+  # Todos usam o mesmo Dockerfile, com o nome da pasta em cmd/ como SERVICO.
+  # ---------------------------------------------------------------------------
+  # c9-acesso-dados:
+  #   build: { context: ., args: { SERVICO: c9-acesso-dados } }
+  #   environment:
+  #     KAFKA_BROKERS: kafka:9092
+  #     MYSQL_DSN: c9:${C9_DB_PASSWORD}@tcp(mysql-operacional:3306)/?parseTime=true
+  #   depends_on:
+  #     kafka-init: { condition: service_completed_successfully }
+  #     mysql-operacional: { condition: service_healthy }
+  #   deploy: { replicas: 2 }          # 2 instâncias iniciais (Tabela A7)
+  #   restart: unless-stopped
+
+volumes:
+  dados-kafka:
+  dados-mysql-operacional:
+  dados-mysql-simulacao:
