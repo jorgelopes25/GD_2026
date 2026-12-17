@@ -1,0 +1,1196 @@
+{
+  "parque": {
+    "parque_id": "CCTB",
+    "designacao": "Terminal de referência (fictício)",
+    "capacidade_viaturas": 60
+  },
+  "espacos": [
+    {
+      "espaco_id": "CAIS01",
+      "tipo": "CAIS",
+      "designacao": "Cais 1",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS02",
+      "tipo": "CAIS",
+      "designacao": "Cais 2",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS03",
+      "tipo": "CAIS",
+      "designacao": "Cais 3",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS04",
+      "tipo": "CAIS",
+      "designacao": "Cais 4",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS05",
+      "tipo": "CAIS",
+      "designacao": "Cais 5",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 13.0,
+      "tipos_viatura": [
+        "URBANO",
+        "MINI"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS06",
+      "tipo": "CAIS",
+      "designacao": "Cais 6",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 13.0,
+      "tipos_viatura": [
+        "URBANO",
+        "MINI"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS07",
+      "tipo": "CAIS",
+      "designacao": "Cais 7",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 13.0,
+      "tipos_viatura": [
+        "URBANO",
+        "MINI"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS08",
+      "tipo": "CAIS",
+      "designacao": "Cais 8",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "comprimento_max_m": 13.0,
+      "tipos_viatura": [
+        "URBANO",
+        "MINI"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS09",
+      "tipo": "CAIS",
+      "designacao": "Cais 9",
+      "zona": "SUL",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "ARTICULADO",
+        "URBANO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS10",
+      "tipo": "CAIS",
+      "designacao": "Cais 10",
+      "zona": "SUL",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "ARTICULADO",
+        "URBANO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS11",
+      "tipo": "CAIS",
+      "designacao": "Cais 11",
+      "zona": "SUL",
+      "capacidade": 1,
+      "comprimento_max_m": 9.0,
+      "tipos_viatura": [
+        "MINI"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "CAIS12",
+      "tipo": "CAIS",
+      "designacao": "Cais 12",
+      "zona": "SUL",
+      "capacidade": 1,
+      "comprimento_max_m": 9.0,
+      "tipos_viatura": [
+        "MINI"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG001",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 001",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG002",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 002",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG003",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 003",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG004",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 004",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG005",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 005",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG006",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 006",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG007",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 007",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG008",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 008",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG009",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 009",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG010",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 010",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG011",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 011",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG012",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 012",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG013",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 013",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG014",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 014",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG015",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 015",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG016",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 016",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG017",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 017",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG018",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 018",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG019",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 019",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG020",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 020",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG021",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 021",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG022",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 022",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG023",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 023",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG024",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 024",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG025",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 025",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG026",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 026",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG027",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 027",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG028",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 028",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG029",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 029",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG030",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 030",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 15.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG031",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 031",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG032",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 032",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG033",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 033",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG034",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 034",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG035",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 035",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG036",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 036",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG037",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 037",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG038",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 038",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG039",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 039",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "LUG040",
+      "tipo": "LUGAR",
+      "designacao": "Lugar 040",
+      "zona": "PARQUE",
+      "capacidade": 1,
+      "comprimento_max_m": 19.0,
+      "tipos_viatura": [
+        "MINI",
+        "URBANO",
+        "INTERURBANO",
+        "ARTICULADO",
+        "TURISMO"
+      ],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "ACESSO-N",
+      "tipo": "ACESSO",
+      "designacao": "Acesso Norte",
+      "zona": "NORTE",
+      "capacidade": 1,
+      "tipos_viatura": [],
+      "estado_operacional": "ATIVO"
+    },
+    {
+      "espaco_id": "ACESSO-S",
+      "tipo": "ACESSO",
+      "designacao": "Acesso Sul",
+      "zona": "SUL",
+      "capacidade": 1,
+      "tipos_viatura": [],
+      "estado_operacional": "ATIVO"
+    }
+  ],
+  "fontes": [
+    {
+      "fonte_id": "SENSOR-CAIS01",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS01",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS02",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS02",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS03",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS03",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS04",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS04",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS05",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS05",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS06",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS06",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS07",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS07",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS08",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS08",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS09",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS09",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS10",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS10",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS11",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS11",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-CAIS12",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "CAIS12",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG001",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG001",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG002",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG002",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG003",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG003",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG004",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG004",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG005",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG005",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG006",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG006",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG007",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG007",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG008",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG008",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG009",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG009",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG010",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG010",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG011",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG011",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG012",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG012",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG013",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG013",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG014",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG014",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG015",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG015",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG016",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG016",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG017",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG017",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG018",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG018",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG019",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG019",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG020",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG020",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG021",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG021",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG022",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG022",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG023",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG023",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG024",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG024",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG025",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG025",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG026",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG026",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG027",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG027",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG028",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG028",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG029",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG029",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG030",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG030",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG031",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG031",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG032",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG032",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG033",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG033",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG034",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG034",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG035",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG035",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG036",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG036",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG037",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG037",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG038",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG038",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG039",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG039",
+      "ativa": true
+    },
+    {
+      "fonte_id": "SENSOR-LUG040",
+      "tipo_fonte": "SENSOR_VAGA",
+      "espaco_id": "LUG040",
+      "ativa": true
+    },
+    {
+      "fonte_id": "CANCELA-N",
+      "tipo_fonte": "CANCELA",
+      "espaco_id": "ACESSO-N",
+      "ativa": true
+    },
+    {
+      "fonte_id": "CANCELA-S",
+      "tipo_fonte": "CANCELA",
+      "espaco_id": "ACESSO-S",
+      "ativa": true
+    }
+  ],
+  "atuadores": [
+    {
+      "atuador_id": "SINAL-CAIS01",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS01",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS02",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS02",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS03",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS03",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS04",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS04",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS05",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS05",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS06",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS06",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS07",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS07",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS08",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS08",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS09",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS09",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS10",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS10",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS11",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS11",
+      "ativo": true
+    },
+    {
+      "atuador_id": "SINAL-CAIS12",
+      "tipo": "SINALIZACAO",
+      "espaco_id": "CAIS12",
+      "ativo": true
+    }
+  ],
+  "vias": []
+}

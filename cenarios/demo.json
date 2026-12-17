@@ -1,0 +1,37 @@
+{
+  "nome": "demo",
+  "descricao": "Conflito no CAIS03 com realocação para o CAIS04 (secção 5.5 do relatório). Dados fictícios.",
+  "duracao": "15m",
+  "heartbeat": "30s",
+  "ocupacao_inicial": { "LUG001": "OCUPADO", "LUG002": "OCUPADO", "CAIS05": "OCUPADO" },
+  "lugares_aleatorios": { "chegadas_por_hora": 30, "permanencia_min": "3m", "permanencia_max": "10m" },
+  "servicos": [
+    { "servico_id": "S010", "tipo_viatura": "URBANO", "comprimento_m": 12, "espaco_preferido": "CAIS03",
+      "chegada_offset": "1m", "partida_offset": "4m", "atraso_partida": "10m" },
+    { "servico_id": "S011", "tipo_viatura": "URBANO", "comprimento_m": 12, "espaco_preferido": "CAIS03",
+      "chegada_offset": "8m", "partida_offset": "12m" },
+    { "servico_id": "S020", "tipo_viatura": "URBANO", "comprimento_m": 11.5, "espaco_preferido": "CAIS01",
+      "chegada_offset": "2m", "partida_offset": "6m" },
+    { "servico_id": "S021", "tipo_viatura": "INTERURBANO", "comprimento_m": 12.5, "espaco_preferido": "CAIS02",
+      "chegada_offset": "3m", "partida_offset": "9m" },
+    { "servico_id": "S024", "tipo_viatura": "URBANO", "comprimento_m": 11.5, "espaco_preferido": "CAIS09",
+      "chegada_offset": "5m", "partida_offset": "12m" },
+    { "servico_id": "S028", "tipo_viatura": "ARTICULADO", "comprimento_m": 17.5, "espaco_preferido": "CAIS10",
+      "chegada_offset": "7m", "partida_offset": "14m" },
+    { "servico_id": "S025", "tipo_viatura": "MINI", "comprimento_m": 7.0, "espaco_preferido": "CAIS11",
+      "chegada_offset": "9m", "partida_offset": "14m" },
+    { "servico_id": "S027", "tipo_viatura": "MINI", "comprimento_m": 7.0, "espaco_preferido": "CAIS12",
+      "chegada_offset": "11m", "partida_offset": "15m" },
+    { "servico_id": "S023", "tipo_viatura": "MINI", "comprimento_m": 7.0, "espaco_preferido": "CAIS06",
+      "chegada_offset": "6m", "partida_offset": "11m" },
+    { "servico_id": "S026", "tipo_viatura": "MINI", "comprimento_m": 7.0, "espaco_preferido": "CAIS08",
+      "chegada_offset": "10m", "partida_offset": "13m" },
+    { "servico_id": "S029", "tipo_viatura": "TURISMO", "comprimento_m": 4.5, "espaco_preferido": "CAIS01",
+      "chegada_offset": "12m", "partida_offset": "15m" }
+  ],
+  "falhas": {
+    "duplicados_pct": 5, "fora_de_ordem_pct": 5, "invalidos_pct": 2,
+    "sensor_desconhecido": [ { "fonte_id": "SENSOR-FANTASMA", "espaco_id": "CAIS02", "em": "2m" } ],
+    "falha_fonte": [ { "fonte_id": "SENSOR-LUG007", "desde": "3m" } ]
+  }
+}
