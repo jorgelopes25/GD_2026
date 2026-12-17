@@ -37,3 +37,20 @@ docker compose down -v                           # apagar tudo e recomeçar (os 
 - `scripts/` — criação de tópicos e atalhos do Kafka
 - `web/` — HTML, CSS e JS do Gestor, servidos pelo C0
 - `Dockerfile` — imagem de qualquer serviço: `docker build --build-arg SERVICO=c1-aquisicao .`
+
+## Serviços (perfis do Compose)
+O `compose.yaml` tem uma entrada por serviço Go, todas com o mesmo Dockerfile (`SERVICO` = pasta em `cmd/`).
+
+- Perfil `servicos`: os dez serviços de produção (`c0-gateway` a `c9-acesso-dados`). **Ficam fora do `up -d` simples** enquanto não existirem, porque a construção falharia.
+- Perfil `teste`: `simulador` e `emulador-gateway`.
+
+Quando um serviço fica pronto (a sua tarefa termina), retira-se o perfil `servicos` da entrada dele em `compose.yaml`. Por exemplo, para o C1, `profiles: [servicos]` passa a não existir, e `docker compose up -d` passa a incluí-lo.
+
+```bash
+docker compose --profile servicos up -d --build      # todos os serviços de produção
+docker compose --profile teste up -d --build         # simulador e emulador
+docker compose --profile servicos config --services  # lista os dez serviços
+```
+
+Variáveis de ambiente de segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`) vêm do `.env`. Nunca vão para o `compose.yaml`.
+
