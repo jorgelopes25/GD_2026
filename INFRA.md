@@ -2,13 +2,11 @@
 
 ## Primeira vez
 ```bash
-cp .env.example .env          # e mudar as palavras-passe
-echo ".env" >> .gitignore     # o .env nunca vai para o Git
-docker compose up -d
-docker compose ps             # kafka e mysql-* «healthy»; kafka-init «exited (0)»
+cp .env.example .env          # e mudar as palavras-passe (o .env nunca vai para o Git)
+make up                       # arranca os contentores
+make ps                       # kafka e mysql-* «healthy»; kafka-init «exited (0)»
 docker compose logs kafka-init
-go get github.com/twmb/franz-go@latest github.com/twmb/franz-go/pkg/kadm@latest github.com/go-sql-driver/mysql@latest
-go run ./cmd/verificar-infra
+make verificar
 ```
 
 ## O que arranca
@@ -23,11 +21,12 @@ Dentro do Docker, os serviços usam `kafka:9092` e `mysql-operacional:3306`.
 
 ## Comandos úteis
 ```bash
-bash scripts/kafka.sh topicos                    # tópicos e partições
+make topicos                                     # tópicos e partições
 bash scripts/kafka.sh ler estado                 # mensagens de um tópico
 bash scripts/kafka.sh atraso                     # lag dos grupos de consumidores
 docker compose exec mysql-operacional mysql -uroot -p    # consola MySQL
-docker compose down -v                           # apagar tudo e recomeçar (os scripts SQL voltam a correr)
+make reset                                       # apagar tudo e recomeçar (os scripts SQL voltam a correr)
+make help                                        # todos os atalhos do Makefile
 ```
 
 ## Estrutura

@@ -1,0 +1,27 @@
+# Verificação automática: formatação, go vet, compilação e testes com detetor de corridas.
+# O job de integração é acrescentado na T36.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificacao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Formatação e go vet
+        run: make lint
+
+      - name: Compilação
+        run: go build ./...
+
+      - name: Testes com detetor de corridas
+        run: go test -race ./...
