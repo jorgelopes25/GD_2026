@@ -1,0 +1,7 @@
+{
+  "tipo": "FONTE",
+  "id": "SENSOR-CAIS01",
+  "versao": 1,
+  "removido": false,
+  "dados": {"fonte_id": "SENSOR-CAIS01", "tipo_fonte": "SENSOR_VAGA", "espaco_id": "CAIS01", "ativa": true, "identificador_externo": null}
+}

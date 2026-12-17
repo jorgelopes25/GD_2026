@@ -1,0 +1,7 @@
+{
+  "tipo": "PARQUE",
+  "id": "CCTB",
+  "versao": 1,
+  "removido": false,
+  "dados": {"parque_id": "CCTB", "designacao": "Terminal de demonstração (dados fictícios)", "capacidade_viaturas": 12}
+}

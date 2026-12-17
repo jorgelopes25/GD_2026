@@ -1,0 +1,11 @@
+{
+  "nome": "taxa_ocupacao",
+  "ambito": "CAIS03",
+  "valor": 0.62,
+  "unidade": "%",
+  "periodo_inicio": "2026-12-17T10:00:00.000Z",
+  "periodo_fim": "2026-12-17T10:45:00.000Z",
+  "valor_anterior": 0.55,
+  "variacao_pct": 12.7,
+  "calculado_em": "2026-12-17T10:30:00.123Z"
+}

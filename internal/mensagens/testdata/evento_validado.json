@@ -1,0 +1,11 @@
+{
+  "evento_id": "EV-000123",
+  "fonte_id": "SENSOR-CAIS01",
+  "espaco_id": "CAIS01",
+  "viatura_id": "VIA-0042",
+  "tipo_evento": "OCUPACAO",
+  "estado": "OCUPADO",
+  "timestamp": "2026-12-17T10:30:00.123Z",
+  "recebido_em": "2026-12-17T10:30:00.150Z",
+  "validado_em": "2026-12-17T10:30:00.160Z"
+}

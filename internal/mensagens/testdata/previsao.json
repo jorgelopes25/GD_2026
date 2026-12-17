@@ -1,0 +1,9 @@
+{
+  "previsao_id": "PR-0001",
+  "tipo_espaco": "CAIS",
+  "calculada_em": "2026-12-17T10:30:00.123Z",
+  "pontos": [
+    {"horizonte_min": 15, "ocupacao_prevista": 1, "capacidade": 1, "taxa": 1.0, "risco_saturacao": true},
+    {"horizonte_min": 30, "ocupacao_prevista": 0, "capacidade": 1, "taxa": 0.0, "risco_saturacao": false}
+  ]
+}

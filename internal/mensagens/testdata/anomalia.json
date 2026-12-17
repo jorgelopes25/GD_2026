@@ -1,0 +1,11 @@
+{
+  "anomalia_id": "AN-000001",
+  "motivo": "DUPLICADO",
+  "detalhe": "evento_id já processado",
+  "origem": "c1-aquisicao",
+  "evento_id": "EV-000123",
+  "fonte_id": "SENSOR-CAIS01",
+  "espaco_id": "CAIS01",
+  "payload_original": {"evento_id": "EV-000123"},
+  "detetado_em": "2026-12-17T10:30:00.123Z"
+}
