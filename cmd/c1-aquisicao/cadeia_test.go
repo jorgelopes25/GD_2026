@@ -40,26 +40,39 @@ func (p *produtorFalso) lista() []publicacao {
 	return append([]publicacao(nil), p.feitas...)
 }
 
-// cadeiaDeTeste liga a cadeia real (validador e passagens) a um produtor falso.
-func cadeiaDeTeste(cap int, produtor PublicadorKafka) (*Rececao, *Cadeia, *metricas.Registo) {
+func newRegistoTeste() *metricas.Registo { return metricas.Novo() }
+
+func contextoDeTeste() context.Context { return context.Background() }
+
+// cadeiaDeTeste liga a cadeia real (validador, passagens e publicador) a um produtor falso.
+// O relógio é o real, porque os eventos destes testes são gerados com o instante de agora.
+func cadeiaDeTeste(t *testing.T, cap int, produtor PublicadorKafka) (*Rececao, *Cadeia, *metricas.Registo) {
 	entrada := make(chan Item, cap)
 	reg := metricas.Novo()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	rec := novaRececao(entrada, 8192, relogio.Real(), reg, log)
+	inv := inventarioDeTeste(t)
+	cfg := ConfigValidacao{ToleranciaFuturo: 2 * time.Second, IdadeMaxima: 24 * time.Hour, Rel: relogio.Real()}
 	cad := novaCadeia(entrada, cap, log, novoPublicador(produtor, reg, log),
-		&Validador{Rel: relogio.Real()},
+		&Validador{Inventario: inv, Config: cfg, Reg: reg},
 		&Passagem{NomeFiltro: "deduplicador"},
 		&Passagem{NomeFiltro: "ordenador"},
 	)
 	return rec, cad, reg
 }
 
+// eventoAgora é um evento válido com o instante de agora, para o validador o aceitar.
+func eventoAgora() string {
+	return `{"evento_id":"EVT001","fonte_id":"SENSOR-CAIS01","espaco_id":"CAIS01","viatura_id":null,"tipo_evento":"OCUPACAO","estado":"OCUPADO","timestamp":"` +
+		time.Now().UTC().Format(time.RFC3339Nano) + `"}`
+}
+
 func TestCadeiaPublicaEventosComChaveEspacoEAnomaliasDeJSON(t *testing.T) {
 	prod := &produtorFalso{}
-	rec, cad, _ := cadeiaDeTeste(10, prod)
+	rec, cad, _ := cadeiaDeTeste(t, 10, prod)
 	feita := cad.Executar(context.Background())
 
-	pedidoPost(rec, eventoValido)
+	pedidoPost(rec, eventoAgora())
 	pedidoPost(rec, `{nao json`)
 	rec.Fechar()
 
@@ -106,10 +119,10 @@ func TestCadeiaPublicaEventosComChaveEspacoEAnomaliasDeJSON(t *testing.T) {
 
 func TestPararEsvaziaOsCanais(t *testing.T) {
 	prod := &produtorFalso{}
-	rec, cad, _ := cadeiaDeTeste(100, prod)
+	rec, cad, _ := cadeiaDeTeste(t, 100, prod)
 	feita := cad.Executar(context.Background())
 	for i := 0; i < 50; i++ {
-		pedidoPost(rec, eventoValido)
+		pedidoPost(rec, eventoAgora())
 	}
 	rec.Fechar() // para a receção; o que está nos canais tem de sair
 
@@ -125,9 +138,9 @@ func TestPararEsvaziaOsCanais(t *testing.T) {
 
 func TestValidadorPreencheInstantesDaReceção(t *testing.T) {
 	prod := &produtorFalso{}
-	rec, cad, _ := cadeiaDeTeste(10, prod)
+	rec, cad, _ := cadeiaDeTeste(t, 10, prod)
 	feita := cad.Executar(context.Background())
-	pedidoPost(rec, eventoValido)
+	pedidoPost(rec, eventoAgora())
 	rec.Fechar()
 	<-feita
 	ev := prod.lista()[0].payload.(*mensagens.EventoValidado)

@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
+	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/servico"
 )
 
@@ -32,9 +34,10 @@ func correr(ctx context.Context, b *servico.Base) error {
 		return fmt.Errorf("TAMANHO_MAX_BYTES e CAPACIDADE_CANAL têm de ser positivos")
 	}
 
-	prod, err := kafka.NovoProdutor(kafka.Config{
+	kcfg := kafka.Config{
 		Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio,
-	})
+	}
+	prod, err := kafka.NovoProdutor(kcfg)
 	if err != nil {
 		return err
 	}
@@ -46,11 +49,49 @@ func correr(ctx context.Context, b *servico.Base) error {
 		return err
 	}
 
+	// Inventário: carrega o tópico configuracao até ao fim, depois continua a seguir as alterações.
+	inventario := NovoInventario()
+	carga, cancelarCarga := context.WithTimeout(ctx, 60*time.Second)
+	posicoes, err := kafka.CarregarAteAoFim(carga, kcfg, []string{mensagens.TopicoConfiguracao}, func(m kafka.Mensagem) error {
+		if err := inventario.AplicarEnvelope(m.Envelope); err != nil {
+			b.Log.Warn("elemento de configuração ignorado", "posicao", m.Posicao, "erro", err)
+		}
+		return nil
+	})
+	cancelarCarga()
+	if err != nil {
+		return fmt.Errorf("carregar o inventário: %w", err)
+	}
+	if fontes, espacos := inventario.Tamanho(); fontes == 0 {
+		b.Log.Warn("inventário vazio: todas as fontes serão desconhecidas", "espacos", espacos)
+	}
+	seguidor, err := kafka.NovoConsumidor(kcfg, []string{mensagens.TopicoConfiguracao}, kafka.ComPosicoes(posicoes))
+	if err != nil {
+		return err
+	}
+	defer seguidor.Fechar()
+	go func() {
+		err := seguidor.Executar(ctx, func(_ context.Context, m kafka.Mensagem) error {
+			if err := inventario.AplicarEnvelope(m.Envelope); err != nil {
+				b.Log.Warn("alteração de configuração ignorada", "posicao", m.Posicao, "erro", err)
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, context.Canceled) {
+			b.Log.Error("seguimento do inventário parou", "erro", err)
+		}
+	}()
+
+	validacao := ConfigValidacao{
+		ToleranciaFuturo: config.Duracao("TOLERANCIA_FUTURO", 2*time.Second),
+		IdadeMaxima:      config.Duracao("IDADE_MAXIMA", 24*time.Hour),
+		Rel:              b.Relogio,
+	}
 	entrada := make(chan Item, capacidade)
 	rececao := novaRececao(entrada, tamanhoMax, b.Relogio, b.Metricas, b.Log)
 	publicador := novoPublicador(prod, b.Metricas, b.Log)
 	cadeia := novaCadeia(entrada, capacidade, b.Log, publicador,
-		&Validador{Rel: b.Relogio},
+		&Validador{Inventario: inventario, Config: validacao, Reg: b.Metricas},
 		&Passagem{NomeFiltro: "deduplicador"},
 		&Passagem{NomeFiltro: "ordenador"},
 	)
