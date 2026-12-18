@@ -178,7 +178,8 @@ func correr(ctx context.Context, b *servico.Base, cfg Configuracao) error {
 	if err != nil {
 		return fmt.Errorf("escutar na porta das escalas %d: %w", cfg.PortaEscalas, err)
 	}
-	servidor := &http.Server{Handler: novoMuxEscalas(plano, b.Relogio, cont), ReadHeaderTimeout: 5 * time.Second}
+	se := novoServidorEscalas(plano, b.Relogio, b.Relogio.Agora(), cfg.Velocidade, cen.Falhas.EscalasIndisponivel, cont)
+	servidor := &http.Server{Handler: novoMuxEscalas(se), ReadHeaderTimeout: 5 * time.Second}
 	go servidor.Serve(ouvinte)
 	defer servidor.Close()
 	b.Log.Info("escalas e estado a escutar", "endereco", ouvinte.Addr().String())

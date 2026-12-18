@@ -206,3 +206,23 @@ func TestFalhaDeFonteTemDeExistirNaTopologia(t *testing.T) {
 		t.Errorf("erro = %v; esperado SENSOR-NAO-EXISTE", err)
 	}
 }
+
+func TestCenarioComIntervaloDeEscalasInvalidoFalha(t *testing.T) {
+	p := escreverTemp(t, "cenario.json", `{"nome": "x", "duracao": "15m", "heartbeat": "30s",
+		"falhas": {"escalas_indisponivel": [{"desde": "7m", "ate": "5m"}]}}`)
+	if _, err := LerCenario(p); err == nil {
+		t.Fatal("um intervalo com ate anterior a desde devia falhar")
+	}
+}
+
+func TestCenarioComIntervaloDeEscalasValidoCarrega(t *testing.T) {
+	p := escreverTemp(t, "cenario.json", `{"nome": "x", "duracao": "15m", "heartbeat": "30s",
+		"falhas": {"escalas_indisponivel": [{"desde": "5m", "ate": "7m"}]}}`)
+	c, err := LerCenario(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(c.Falhas.EscalasIndisponivel); n != 1 {
+		t.Fatalf("intervalos = %d; esperado 1", n)
+	}
+}

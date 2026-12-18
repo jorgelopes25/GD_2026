@@ -791,3 +791,34 @@ Usados pelos testes para confirmar o motivo devolvido pelo C1:
 | `evento_sem_espaco.json` | `CAMPO_EM_FALTA` | `espaco_id` |
 | `evento_tipo_invalido.json` | `VALOR_INVALIDO` | `tipo_evento` |
 | `evento_estado_incoerente.json` | `VALOR_INVALIDO` | `estado` |
+
+## 6. API externa de escalas (simulador, T09)
+
+O simulador serve a escala horária no lugar do Sistema de Escalas Horárias, que não existe no protótipo. A implementação está em `cmd/simulador/escalas.go`. Os dados são fictícios.
+
+| Método e caminho | Resposta | Notas |
+|---|---|---|
+| `GET /escalas?desde=<RFC 3339>&ate=<RFC 3339>` | `200` JSON, ou `503` | Serviços com chegada em [`desde`, `ate`). Sem parâmetros: de agora−1 h a agora+24 h. |
+| `GET /escalas.csv` (mesmos parâmetros) | `200` `text/csv`, ou `503` | Mesmas colunas do JSON, por ordem, com cabeçalho. |
+| `POST /controlo/escalas?disponivel=true\|false` | `200` `{"disponivel": bool}` | Força o estado à mão (demonstrações). `true` responde mesmo dentro de uma janela de indisponibilidade. |
+| `GET /estado` | `200` JSON | Contadores do envio de eventos. |
+
+Corpo de `GET /escalas`:
+
+```json
+{
+  "gerado_em": "2026-12-18T08:00:00.000Z",
+  "servicos": [
+    { "servico_id": "S011", "viatura_id": "V-S011", "tipo_viatura": "URBANO", "comprimento_m": 12,
+      "espaco_preferido": "CAIS03",
+      "chegada_prevista": "2026-12-18T08:00:00.000Z", "partida_prevista": "2026-12-18T08:12:00.000Z" }
+  ]
+}
+```
+
+Regras:
+- Os instantes são `T0 + offset / velocidade` (com velocidade 1, `T0 + offset`), em UTC com milissegundos.
+- `partida_prevista` é a prevista: não inclui o `atraso_partida`, que o gémeo não conhece.
+- Ordenação por `chegada_prevista` e depois por `servico_id`.
+- `espaco_preferido` é `null` (JSON) ou vazio (CSV) quando o serviço não tem preferência.
+- Indisponibilidade: o cenário pode ter `falhas.escalas_indisponivel`, uma lista de `{ "desde", "ate" }` relativos a T0. Dentro de cada intervalo (`desde` inclusivo, `ate` exclusivo), as três rotas de escala respondem `503`. A comparação usa o tempo simulado.

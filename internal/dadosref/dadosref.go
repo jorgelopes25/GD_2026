@@ -299,6 +299,14 @@ type Falhas struct {
 	InvalidosPct       int                  `json:"invalidos_pct"`
 	SensorDesconhecido []SensorDesconhecido `json:"sensor_desconhecido"`
 	FalhaFonte         []FalhaFonte         `json:"falha_fonte"`
+	// EscalasIndisponivel são os intervalos (instantes relativos a T0) em que a API de escalas responde 503.
+	EscalasIndisponivel []Intervalo `json:"escalas_indisponivel"`
+}
+
+// Intervalo é um período relativo a T0, de desde (inclusive) a ate (exclusive).
+type Intervalo struct {
+	Desde Duracao `json:"desde"`
+	Ate   Duracao `json:"ate"`
 }
 
 // SensorDesconhecido é um sensor que não existe na topologia e começa a emitir.
@@ -340,6 +348,11 @@ func (c Cenario) validarForma() error {
 		"fora_de_ordem_pct": c.Falhas.ForaDeOrdemPct, "invalidos_pct": c.Falhas.InvalidosPct} {
 		if pct < 0 || pct > 100 {
 			return fmt.Errorf("%s = %d; esperado entre 0 e 100", nome, pct)
+		}
+	}
+	for _, iv := range c.Falhas.EscalasIndisponivel {
+		if iv.Desde.T() < 0 || iv.Ate.T() <= iv.Desde.T() {
+			return fmt.Errorf("escalas_indisponivel: intervalo %s–%s inválido; ate tem de ser posterior a desde", iv.Desde.T(), iv.Ate.T())
 		}
 	}
 	if la := c.LugaresAleatorios; la != nil {
