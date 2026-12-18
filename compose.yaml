@@ -130,7 +130,6 @@ services:
 
   c1-aquisicao:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c1-aquisicao } }
     ports:
       - "8081:8081"            # HTTP POST /eventos

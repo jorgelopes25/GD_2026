@@ -67,3 +67,11 @@ func (p *Produtor) Publicar(ctx context.Context, topico, chave, tipo string, pay
 func (p *Produtor) Fechar() {
 	p.cl.Close()
 }
+
+// Ligar confirma que o broker responde. Serve para não marcar o serviço como pronto antes da hora.
+func (p *Produtor) Ligar(ctx context.Context) error {
+	if err := p.cl.Ping(ctx); err != nil {
+		return fmt.Errorf("ligar ao Kafka: %w", err)
+	}
+	return nil
+}
