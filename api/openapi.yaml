@@ -1,0 +1,289 @@
+openapi: 3.1.0
+info:
+  title: TwinPark — API do Gestor (C0)
+  version: 0.1.0
+  description: |
+    API REST do C0 Gateway. Dados fictícios (protótipo do Pentágono TwinPark).
+    As escritas enviam comandos aos serviços pelo Kafka e esperam pela resposta até TIMEOUT_COMANDO.
+    A autenticação chega com a T23: até lá, as rotas protegidas respondem 503 (AUTENTICACAO_PENDENTE).
+servers:
+  - url: http://localhost:8080
+security:
+  - sessao: []
+components:
+  securitySchemes:
+    sessao:
+      type: apiKey
+      in: cookie
+      name: twinpark_sessao
+      description: Sessão do Gestor (T23). Até à T23, as rotas protegidas respondem 503.
+  schemas:
+    Erro:
+      type: object
+      required: [erro]
+      properties:
+        erro:
+          type: object
+          required: [codigo, mensagem]
+          properties:
+            codigo:
+              type: string
+              enum: [INVALIDO, PROIBIDO, NAO_ENCONTRADO, CONFLITO, DUPLICADO, ERRO_INTERNO, TIMEOUT, AUTENTICACAO_PENDENTE]
+            mensagem:
+              type: string
+    ElementoTopologia:
+      type: object
+      description: Elemento da topologia (espaco, fonte, atuador ou parque). O campo versao é a versão que quem edita viu.
+      properties:
+        versao:
+          type: integer
+          minimum: 1
+      additionalProperties: true
+    Lista:
+      type: array
+      items:
+        type: object
+        additionalProperties: true
+  responses:
+    Erro:
+      description: Erro da API
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    Tipo:
+      name: tipo
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [espaco, fonte, atuador, parque]
+    VersaoQuery:
+      name: versao
+      in: query
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Estado:
+      name: estado
+      in: query
+      required: false
+      schema:
+        type: string
+paths:
+  /saude:
+    get:
+      operationId: get_saude
+      security: []
+      summary: Estado do serviço
+      responses:
+        '200':
+          description: Pronto
+  /api/estado:
+    get:
+      operationId: get_api_estado
+      summary: Espaços e parques (projeção ESPACO e PARQUE)
+      responses:
+        '200': {description: Estado atual, content: {application/json: {schema: {type: object}}}}
+        '503': {$ref: '#/components/responses/Erro'}
+  /api/topologia:
+    get:
+      operationId: get_api_topologia
+      summary: Configuração física (projeção CONFIGURACAO)
+      responses:
+        '200': {description: Topologia, content: {application/json: {schema: {$ref: '#/components/schemas/Lista'}}}}
+  /api/topologia/{tipo}:
+    post:
+      operationId: post_api_topologia
+      summary: Cria um elemento da topologia (comando topologia.gravar_<tipo>, versão 0)
+      parameters: [{$ref: '#/components/parameters/Tipo'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ElementoTopologia'}}}
+      responses:
+        '201': {description: Criado, content: {application/json: {schema: {$ref: '#/components/schemas/ElementoTopologia'}}}}
+        '400': {$ref: '#/components/responses/Erro'}
+        '409': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/topologia/{tipo}/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Tipo'}
+      - {$ref: '#/components/parameters/Id'}
+    put:
+      operationId: put_api_topologia
+      summary: Edita um elemento (versão do corpo = versão que o Gestor viu)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ElementoTopologia'}}}
+      responses:
+        '200': {description: Editado, content: {application/json: {schema: {$ref: '#/components/schemas/ElementoTopologia'}}}}
+        '400': {$ref: '#/components/responses/Erro'}
+        '409': {description: Versão desatualizada (alterado por outra pessoa), content: {application/json: {schema: {$ref: '#/components/schemas/Erro'}}}}
+        '504': {$ref: '#/components/responses/Erro'}
+    delete:
+      operationId: delete_api_topologia
+      summary: Remove um elemento (comando topologia.remover)
+      parameters:
+        - {$ref: '#/components/parameters/VersaoQuery'}
+      responses:
+        '200': {description: Removido}
+        '400': {$ref: '#/components/responses/Erro'}
+        '409': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/alocacoes:
+    get:
+      operationId: get_api_alocacoes
+      summary: Atribuições (projeção ATRIBUICAO), filtráveis por estado
+      parameters: [{$ref: '#/components/parameters/Estado'}]
+      responses:
+        '200': {description: Lista, content: {application/json: {schema: {$ref: '#/components/schemas/Lista'}}}}
+  /api/alocacoes/{id}/confirmar:
+    post:
+      operationId: post_api_alocacoes__confirmar
+      summary: Confirma uma realocação proposta (alocacao.confirmar_realocacao)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Confirmada}
+        '409': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/alocacoes/{id}/rejeitar:
+    post:
+      operationId: post_api_alocacoes__rejeitar
+      summary: Rejeita uma realocação proposta (alocacao.rejeitar_realocacao)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Rejeitada}
+        '409': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/alertas:
+    get:
+      operationId: get_api_alertas
+      summary: Alertas (projeção ALERTA), filtráveis por estado
+      parameters: [{$ref: '#/components/parameters/Estado'}]
+      responses:
+        '200': {description: Lista, content: {application/json: {schema: {$ref: '#/components/schemas/Lista'}}}}
+  /api/alertas/{id}/reconhecer:
+    post:
+      operationId: post_api_alertas__reconhecer
+      summary: Reconhece um alerta (alertas.reconhecer)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Reconhecido}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/regras:
+    get:
+      operationId: get_api_regras
+      summary: Regras de alerta (regras.listar)
+      responses:
+        '200': {description: Regras}
+        '504': {$ref: '#/components/responses/Erro'}
+    post:
+      operationId: post_api_regras
+      summary: Cria uma regra (regras.gravar)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        '201': {description: Criada}
+        '400': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/regras/{id}:
+    put:
+      operationId: put_api_regras
+      summary: Altera uma regra (regras.gravar)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object}}}
+      responses:
+        '200': {description: Alterada}
+        '400': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/previsoes:
+    get:
+      operationId: get_api_previsoes
+      summary: Previsões de lotação (projeção PREVISAO)
+      responses:
+        '200': {description: Previsões, content: {application/json: {schema: {$ref: '#/components/schemas/Lista'}}}}
+  /api/indicadores:
+    get:
+      operationId: get_api_indicadores
+      summary: Indicadores (projeção INDICADOR)
+      responses:
+        '200': {description: Indicadores, content: {application/json: {schema: {$ref: '#/components/schemas/Lista'}}}}
+  /api/anomalias:
+    get:
+      operationId: get_api_anomalias
+      summary: Anomalias registadas (indicadores.listar_anomalias)
+      parameters:
+        - {name: fonte, in: query, schema: {type: string}}
+        - {name: desde, in: query, schema: {type: string, format: date-time}}
+        - {name: ate, in: query, schema: {type: string, format: date-time}}
+        - {name: limite, in: query, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Anomalias}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/exportacoes:
+    post:
+      operationId: post_api_exportacoes
+      summary: Cria uma exportação anonimizada (exportacao.criar, T34)
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Criada}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/exportacoes/{id}/ficheiro:
+    get:
+      operationId: get_api_exportacoes__ficheiro
+      summary: Obtém o ficheiro de uma exportação (exportacao.obter_ficheiro)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Ficheiro}
+        '404': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/simulacoes:
+    get:
+      operationId: get_api_simulacoes
+      summary: Simulações (simulacao.listar, T35)
+      responses:
+        '200': {description: Simulações}
+        '504': {$ref: '#/components/responses/Erro'}
+    post:
+      operationId: post_api_simulacoes
+      summary: Cria uma simulação (simulacao.criar, T35)
+      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      responses:
+        '201': {description: Criada}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/simulacoes/{id}/executar:
+    post:
+      operationId: post_api_simulacoes__executar
+      summary: Executa uma simulação (simulacao.executar, T35)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Executada}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/condutor/{servico_id}:
+    get:
+      operationId: get_api_condutor
+      summary: Atribuição de um serviço, para o ecrã do condutor (sem sessão; só esse serviço)
+      parameters:
+        - {name: servico_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Atribuição, content: {application/json: {schema: {type: object}}}}
+        '404': {$ref: '#/components/responses/Erro'}
+  /api/stream:
+    get:
+      operationId: get_api_stream
+      summary: Alterações das projeções em tempo real (Server-Sent Events)
+      description: "Cada alteração chega como `event: <tipo>` e `data: <json>`. Um comentário `: ping` chega a cada 15 s."
+      responses:
+        '200': {description: Stream, content: {text/event-stream: {schema: {type: string}}}}
+        '503': {$ref: '#/components/responses/Erro'}

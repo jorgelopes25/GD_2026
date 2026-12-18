@@ -1,0 +1,326 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/grupo4/pentagono-twinpark/internal/gestor"
+	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/relogio"
+)
+
+// chamada regista um comando enviado pelo C0.
+type chamada struct {
+	comando, utilizador string
+	params              map[string]any
+}
+
+// comandosFalsos regista os comandos e devolve a resposta (ou o erro) preparados.
+type comandosFalsos struct {
+	mu       sync.Mutex
+	chamadas []chamada
+	resposta mensagens.RespostaGestor
+	erro     error
+}
+
+func (f *comandosFalsos) Enviar(_ context.Context, comando, utilizador string, params any) (mensagens.RespostaGestor, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var m map[string]any
+	b, _ := json.Marshal(params)
+	json.Unmarshal(b, &m)
+	f.chamadas = append(f.chamadas, chamada{comando, utilizador, m})
+	return f.resposta, f.erro
+}
+
+func (f *comandosFalsos) ultima(t *testing.T) chamada {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.chamadas) == 0 {
+		t.Fatal("nenhum comando enviado")
+	}
+	return f.chamadas[len(f.chamadas)-1]
+}
+
+// projecoesFalsas devolve listas preparadas por tipo.
+type projecoesFalsas map[string][]json.RawMessage
+
+func (p projecoesFalsas) Lista(tipo string) []json.RawMessage { return p[tipo] }
+
+func depsTeste(f *comandosFalsos, p Projecoes) *Dependencias {
+	if p == nil {
+		p = projecoesVazias{}
+	}
+	return &Dependencias{
+		Comandos: f, Projecoes: p, Difusor: NovoDifusor(), Relogio: relogio.Real(),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), TimeoutComando: 2 * time.Second, AutenticacaoAtiva: true,
+	}
+}
+
+// pedir faz um pedido ao router e devolve a resposta.
+func pedir(t *testing.T, h http.Handler, metodo, caminho, corpo string) *httptest.ResponseRecorder {
+	t.Helper()
+	var r *http.Request
+	if corpo == "" {
+		r = httptest.NewRequest(metodo, caminho, nil)
+	} else {
+		r = httptest.NewRequest(metodo, caminho, strings.NewReader(corpo))
+		r.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func TestEstaticosESaudeComCabecalhosDeSeguranca(t *testing.T) {
+	h := novoRouter(depsTeste(&comandosFalsos{}, nil))
+	w := pedir(t, h, http.MethodGet, "/", "")
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "TwinPark") {
+		t.Fatalf("GET / = %d", w.Code)
+	}
+	if pedir(t, h, http.MethodGet, "/css/app.css", "").Code != http.StatusOK {
+		t.Fatal("o CSS não é servido")
+	}
+	s := pedir(t, h, http.MethodGet, "/saude", "")
+	if s.Code != http.StatusOK {
+		t.Fatalf("/saude = %d", s.Code)
+	}
+	for cab, val := range map[string]string{"X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+		"Content-Security-Policy": "default-src 'self'", "Referrer-Policy": "no-referrer"} {
+		if got := s.Header().Get(cab); got != val {
+			t.Errorf("%s = %q; esperado %q", cab, got, val)
+		}
+	}
+}
+
+func TestRotasComAutenticacaoPendenteRespondem503(t *testing.T) {
+	d := depsTeste(&comandosFalsos{}, nil)
+	d.AutenticacaoAtiva = false
+	h := novoRouter(d)
+	w := pedir(t, h, http.MethodPost, "/api/topologia/espaco", `{"espaco_id":"CAIS01"}`)
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), codigoSemAutenticacao) {
+		t.Fatalf("sem autenticação: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestGravarEspacoEnviaOComandoCerto(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok(map[string]any{"espaco_id": "CAIS01", "versao": 1})}
+	h := novoRouter(depsTeste(f, nil))
+	w := pedir(t, h, http.MethodPost, "/api/topologia/espaco", `{"espaco_id":"CAIS01","tipo":"CAIS"}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("estado %d: %s", w.Code, w.Body.String())
+	}
+	c := f.ultima(t)
+	if c.comando != "topologia.gravar_espaco" || c.utilizador != utilizadorDoDesenvolvimento {
+		t.Fatalf("comando = %s por %s", c.comando, c.utilizador)
+	}
+	if c.params["versao_esperada"] != float64(0) {
+		t.Fatalf("versao_esperada = %v; esperado 0 (criar)", c.params["versao_esperada"])
+	}
+	if el := c.params["elemento"].(map[string]any); el["espaco_id"] != "CAIS01" {
+		t.Fatalf("elemento = %v", el)
+	}
+}
+
+func TestAtualizarElementoUsaAVersaoDoCorpo(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok(map[string]any{})}
+	h := novoRouter(depsTeste(f, nil))
+	w := pedir(t, h, http.MethodPut, "/api/topologia/fonte/SENSOR-1", `{"fonte_id":"SENSOR-1","versao":4}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("estado %d: %s", w.Code, w.Body.String())
+	}
+	if c := f.ultima(t); c.params["versao_esperada"] != float64(4) {
+		t.Fatalf("versao_esperada = %v; esperado 4", c.params["versao_esperada"])
+	}
+	// O id do corpo tem de ser o do caminho.
+	if w := pedir(t, h, http.MethodPut, "/api/topologia/fonte/SENSOR-1", `{"fonte_id":"OUTRO","versao":4}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("id diferente: estado %d", w.Code)
+	}
+	if w := pedir(t, h, http.MethodPut, "/api/topologia/fonte/SENSOR-1", `{"fonte_id":"SENSOR-1"}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("sem versao: estado %d", w.Code)
+	}
+}
+
+func TestRemoverElementoEnviaRemover(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok(map[string]any{})}
+	h := novoRouter(depsTeste(f, nil))
+	if w := pedir(t, h, http.MethodDelete, "/api/topologia/fonte/SENSOR-1?versao=3", ""); w.Code != http.StatusOK {
+		t.Fatalf("estado %d: %s", w.Code, w.Body.String())
+	}
+	c := f.ultima(t)
+	if c.comando != "topologia.remover" || c.params["tipo"] != "FONTE" || c.params["id"] != "SENSOR-1" || c.params["versao_esperada"] != float64(3) {
+		t.Fatalf("comando = %s %v", c.comando, c.params)
+	}
+	if w := pedir(t, h, http.MethodDelete, "/api/topologia/fonte/SENSOR-1", ""); w.Code != http.StatusBadRequest {
+		t.Fatalf("sem versao na query: estado %d", w.Code)
+	}
+}
+
+func TestAcoesDeAlocacaoEAlertasEnviamOsComandos(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok(map[string]any{})}
+	h := novoRouter(depsTeste(f, nil))
+	pedir(t, h, http.MethodPost, "/api/alocacoes/ATR-9/confirmar", "")
+	if c := f.ultima(t); c.comando != "alocacao.confirmar_realocacao" || c.params["atribuicao_id"] != "ATR-9" {
+		t.Fatalf("confirmar: %s %v", c.comando, c.params)
+	}
+	pedir(t, h, http.MethodPost, "/api/alocacoes/ATR-9/rejeitar", "")
+	if c := f.ultima(t); c.comando != "alocacao.rejeitar_realocacao" {
+		t.Fatalf("rejeitar: %s", c.comando)
+	}
+	pedir(t, h, http.MethodPost, "/api/alertas/AL-1/reconhecer", "")
+	if c := f.ultima(t); c.comando != "alertas.reconhecer" || c.params["alerta_id"] != "AL-1" {
+		t.Fatalf("reconhecer: %s %v", c.comando, c.params)
+	}
+}
+
+func TestCodigosDoServicoViramEstadosHTTP(t *testing.T) {
+	casos := map[mensagens.CodigoResposta]int{
+		mensagens.CodigoInvalido:      http.StatusBadRequest,
+		mensagens.CodigoProibido:      http.StatusForbidden,
+		mensagens.CodigoNaoEncontrado: http.StatusNotFound,
+		mensagens.CodigoConflito:      http.StatusConflict,
+		mensagens.CodigoErroInterno:   http.StatusInternalServerError,
+	}
+	for codigo, esperado := range casos {
+		f := &comandosFalsos{resposta: gestor.Erro(codigo, "motivo")}
+		w := pedir(t, novoRouter(depsTeste(f, nil)), http.MethodPost, "/api/topologia/espaco", `{"espaco_id":"X"}`)
+		if w.Code != esperado {
+			t.Errorf("%s: estado %d; esperado %d", codigo, w.Code, esperado)
+		}
+		var e corpoErro
+		json.Unmarshal(w.Body.Bytes(), &e)
+		if e.Erro.Codigo != string(codigo) || e.Erro.Mensagem != "motivo" {
+			t.Errorf("%s: corpo de erro = %+v", codigo, e)
+		}
+	}
+}
+
+func TestSemRespostaADTempoDa504(t *testing.T) {
+	f := &comandosFalsos{erro: context.DeadlineExceeded}
+	w := pedir(t, novoRouter(depsTeste(f, nil)), http.MethodGet, "/api/regras", "")
+	if w.Code != http.StatusGatewayTimeout || !strings.Contains(w.Body.String(), codigoTimeout) {
+		t.Fatalf("estado %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestErroDeEnvioDa500(t *testing.T) {
+	f := &comandosFalsos{erro: errors.New("kafka caiu")}
+	if w := pedir(t, novoRouter(depsTeste(f, nil)), http.MethodGet, "/api/regras", ""); w.Code != http.StatusInternalServerError {
+		t.Fatalf("estado %d", w.Code)
+	}
+}
+
+func TestCorpoInvalidoEAcimaDoLimite(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok(nil)}
+	h := novoRouter(depsTeste(f, nil))
+	if w := pedir(t, h, http.MethodPost, "/api/regras", "{nao json"); w.Code != http.StatusBadRequest {
+		t.Fatalf("JSON inválido: estado %d", w.Code)
+	}
+	grande := bytes.Repeat([]byte("a"), limiteCorpo+10)
+	grande = append([]byte(`{"x":"`), append(grande, []byte(`"}`)...)...)
+	if w := pedir(t, h, http.MethodPost, "/api/regras", string(grande)); w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("corpo acima do limite: estado %d", w.Code)
+	}
+}
+
+func TestProjecoesFiltramPorEstadoECondutor(t *testing.T) {
+	proj := projecoesFalsas{
+		"ATRIBUICAO": {
+			json.RawMessage(`{"atribuicao_id":"A1","servico_id":"S010","estado":"ATIVA"}`),
+			json.RawMessage(`{"atribuicao_id":"A2","servico_id":"S011","estado":"PROPOSTA"}`),
+		},
+		"ALERTA": {json.RawMessage(`{"alerta_id":"L1","estado":"ATIVO"}`)},
+	}
+	h := novoRouter(depsTeste(&comandosFalsos{}, proj))
+
+	w := pedir(t, h, http.MethodGet, "/api/alocacoes?estado=PROPOSTA", "")
+	if !strings.Contains(w.Body.String(), `"A2"`) || strings.Contains(w.Body.String(), `"A1"`) {
+		t.Fatalf("filtro de alocações: %s", w.Body.String())
+	}
+	if w := pedir(t, h, http.MethodGet, "/api/alertas?estado=ATIVO", ""); !strings.Contains(w.Body.String(), `"L1"`) {
+		t.Fatalf("alertas: %s", w.Body.String())
+	}
+	if w := pedir(t, h, http.MethodGet, "/api/condutor/S010", ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"A1"`) {
+		t.Fatalf("condutor S010: %d %s", w.Code, w.Body.String())
+	}
+	if w := pedir(t, h, http.MethodGet, "/api/condutor/S999", ""); w.Code != http.StatusNotFound {
+		t.Fatalf("condutor sem atribuição: %d", w.Code)
+	}
+	if w := pedir(t, h, http.MethodGet, "/api/previsoes", ""); w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != "[]" {
+		t.Fatalf("lista vazia devia ser []: %s", w.Body.String())
+	}
+}
+
+func TestAnomaliasEnviamOsFiltrosDaQuery(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok([]any{})}
+	h := novoRouter(depsTeste(f, nil))
+	pedir(t, h, http.MethodGet, "/api/anomalias?fonte=SENSOR-1&limite=20", "")
+	c := f.ultima(t)
+	if c.comando != "indicadores.listar_anomalias" || c.params["fonte"] != "SENSOR-1" || c.params["limite"] != "20" {
+		t.Fatalf("anomalias: %s %v", c.comando, c.params)
+	}
+}
+
+func TestStreamEntregaEventosPublicados(t *testing.T) {
+	d := depsTeste(&comandosFalsos{}, nil)
+	srv := httptest.NewServer(novoRouter(d))
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/api/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("Content-Type = %q", ct)
+	}
+	// Espera que a subscrição esteja registada antes de publicar.
+	for d.Difusor.Subscritores() == 0 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	d.Difusor.Publicar("estado_espaco", map[string]string{"espaco_id": "CAIS01"})
+
+	leitor := bufio.NewReader(resp.Body)
+	var tipo, dados string
+	for i := 0; i < 10 && dados == ""; i++ {
+		linha, err := leitor.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case strings.HasPrefix(linha, "event: "):
+			tipo = strings.TrimSpace(strings.TrimPrefix(linha, "event: "))
+		case strings.HasPrefix(linha, "data: "):
+			dados = strings.TrimSpace(strings.TrimPrefix(linha, "data: "))
+		}
+	}
+	if tipo != "estado_espaco" || !strings.Contains(dados, "CAIS01") {
+		t.Fatalf("evento = %q %q", tipo, dados)
+	}
+}
+
+func TestDifusorDesligaClienteLento(t *testing.T) {
+	d := NovoDifusor()
+	ch, _ := d.Subscrever()
+	for i := 0; i < capacidadeSubscritor+1; i++ {
+		d.Publicar("x", i) // ninguém lê: o canal enche e o cliente é desligado
+	}
+	if d.Subscritores() != 0 {
+		t.Fatal("um cliente que não lê devia ser desligado")
+	}
+	// O canal fechado acaba o ciclo de leitura de quem o tem.
+	for range ch {
+	}
+}
