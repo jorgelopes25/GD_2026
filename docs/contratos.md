@@ -822,3 +822,40 @@ Regras:
 - Ordenação por `chegada_prevista` e depois por `servico_id`.
 - `espaco_preferido` é `null` (JSON) ou vazio (CSV) quando o serviço não tem preferência.
 - Indisponibilidade: o cenário pode ter `falhas.escalas_indisponivel`, uma lista de `{ "desde", "ate" }` relativos a T0. Dentro de cada intervalo (`desde` inclusivo, `ate` exclusivo), as três rotas de escala respondem `503`. A comparação usa o tempo simulado.
+
+## 7. Operações do C9 (acesso a dados, T17)
+
+O C9 executa operações com nome, cada uma numa transação MySQL. Os pedidos seguem o protocolo de `internal/pedidoresposta` sobre `pedidos-bd` e `respostas-bd`. Os tipos de parâmetros e de resultados estão em `internal/acessobd/tipos_*.go`. Os pedidos repetidos (mesmo `pedido_id`) devolvem a resposta guardada, sem reexecutar. As operações só de leitura não ficam registadas.
+
+Códigos de erro: `NAO_ENCONTRADO`, `CONFLITO` (versão desatualizada, último evento diferente, capacidade excedida, filhos existentes), `DUPLICADO` (chave repetida), `INVALIDO` (parâmetros, valores ou referências inexistentes) e `ERRO_INTERNO` (sem detalhes SQL na resposta).
+
+| Operação | Esquema | Resultado |
+|---|---|---|
+| `estado.registar_transicao` | estado_virtual | `{}` |
+| `estado.obter_espacos` | estado_virtual | lista de `EstadoEspacoMsg` (sync_status = pior das fontes; sem fontes = INDISPONIVEL) |
+| `estado.obter_parque` | estado_virtual | `EstadoParqueMsg` |
+| `estado.iniciar_parque` | estado_virtual | `EstadoParqueMsg` (mantém a ocupação) |
+| `estado.obter_posicoes` | estado_virtual | mapa partição → última posição |
+| `estado.atualizar_sincronizacao` | estado_virtual | `{}` |
+| `estado.obter_sincronizacao` | estado_virtual | lista de `Sincronizacao` |
+| `estado.limpar_projecao` | estado_virtual | `{apagados}` (exige `confirmacao: "APAGAR"`) |
+| `topologia.listar` | topologia | `TopologiaCompleta` |
+| `topologia.esta_vazia` | topologia | `{vazia}` |
+| `topologia.gravar_parque` / `gravar_espaco` / `gravar_fonte` / `gravar_atuador` | topologia | elemento com a nova `versao` |
+| `topologia.remover_elemento` | topologia | `{}` |
+| `topologia.atribuicoes_ativas_no_espaco` | topologia, alocacao | `{n}` (estados PROPOSTA, ATIVA, EM_CURSO) |
+| `leitura.aplicar_projecoes` | leitura | `{}` (lote numa só transação) |
+| `leitura.carregar` | leitura | projeções dos tipos pedidos e todas as posições |
+| `leitura.obter_utilizador` | leitura | `Utilizador` (com o hash; só o C0 o recebe) |
+| `leitura.criar_utilizador` | leitura | `{}` |
+| `leitura.contar_utilizadores` | leitura | `{n}` |
+| `leitura.criar_sessao` | leitura | `{}` (só o hash do token) |
+| `leitura.tocar_sessao` | leitura | `Sessao` renovada, ou NAO_ENCONTRADO se terminada ou expirada |
+| `leitura.terminar_sessao` | leitura | `{}` |
+| `leitura.registar_auditoria` | leitura | `{auditoria_id}` |
+| `leitura.concluir_auditoria` | leitura | `{}` |
+
+Regras:
+- `estado.registar_transicao` corre numa transação: evento processado (chave primária: repetido = DUPLICADO), estado do espaço (só muda se o último evento for o esperado), contador do parque (ultrapassar a capacidade = CONFLITO, e nada fica gravado) e sincronização da fonte.
+- `topologia.gravar_*` com `versao_esperada` 0 cria (versão 1); com um número edita e incrementa a versão. Se a versão já não coincidir: CONFLITO.
+- `topologia.remover_elemento` com ligações (fontes, atuadores, vias) a um espaço: CONFLITO.
