@@ -214,7 +214,6 @@ services:
 
   c9-acesso-dados:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c9-acesso-dados } }
     depends_on:
       kafka-init: { condition: service_completed_successfully }
