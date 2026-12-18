@@ -30,6 +30,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 	portaUDP := config.Inteiro("PORTA_UDP", 9000)
 	tamanhoMax := config.Inteiro("TAMANHO_MAX_BYTES", 8192)
 	capacidade := config.Inteiro("CAPACIDADE_CANAL", 10000)
+	portaZig := config.Inteiro("PORTA_UDP_ZIGSIM", 9001)
 	if tamanhoMax < 1 || capacidade < 1 {
 		return fmt.Errorf("TAMANHO_MAX_BYTES e CAPACIDADE_CANAL têm de ser positivos")
 	}
@@ -89,6 +90,10 @@ func correr(ctx context.Context, b *servico.Base) error {
 	}
 	entrada := make(chan Item, capacidade)
 	rececao := novaRececao(entrada, tamanhoMax, b.Relogio, b.Metricas, b.Log)
+	poligono, err := lerGeofence(config.Texto("FICHEIRO_GEOFENCE", "dados/geofence.json"))
+	if err != nil {
+		return err
+	}
 	publicador := novoPublicador(prod, b.Metricas, b.Log)
 	cadeia := novaCadeia(entrada, capacidade, b.Log, publicador,
 		&Validador{Inventario: inventario, Config: validacao, Reg: b.Metricas},
@@ -118,6 +123,19 @@ func correr(ctx context.Context, b *servico.Base) error {
 		close(udpFechado)
 	}()
 
+	conexaoZig, err := net.ListenPacket("udp", fmt.Sprintf(":%d", portaZig))
+	if err != nil {
+		conexaoUDP.Close()
+		servidor.Close()
+		return fmt.Errorf("escutar ZIG SIM na porta %d: %w", portaZig, err)
+	}
+	zig := novoZigSIM(conexaoZig, rececao, inventario, poligono, cadeia.anomalias, tamanhoMax)
+	zigFechado := make(chan struct{})
+	go func() {
+		zig.ouvir(b.Relogio)
+		close(zigFechado)
+	}()
+
 	b.MarcarPronto()
 	<-ctx.Done()
 
@@ -127,7 +145,9 @@ func correr(ctx context.Context, b *servico.Base) error {
 	servidor.Shutdown(fim)
 	cancelarFim()
 	conexaoUDP.Close()
+	conexaoZig.Close()
 	<-udpFechado
+	<-zigFechado // antes de fechar a receção: o ZIG SIM também a alimenta e escreve anomalias
 	rececao.Fechar()
 
 	select {
