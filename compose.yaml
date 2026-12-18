@@ -152,7 +152,6 @@ services:
 
   c3-topologia:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c3-topologia } }
     environment:
       <<: *env-comum
