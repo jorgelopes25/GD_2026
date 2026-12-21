@@ -1,0 +1,146 @@
+# Decisões de arquitetura — Pentágono TwinPark
+
+Este ficheiro regista as divergências entre o relatório M2 (`M2_GD_CRAFT`, PDF) e o repositório, com opções, recomendação e consequências. **As decisões são da equipa.** Cada entrada foi preparada por um agente (tarefa T01) para uma reunião curta; nenhuma está aceite.
+
+## Formato e estados
+
+Cada entrada tem sete campos: estado, contexto, opções, recomendação, consequências, RNF afetados e decisão (quem decidiu e quando).
+
+| Estado | Significado |
+|---|---|
+| `PROPOSTA` | Recomendação preparada, ainda sem decisão da equipa. |
+| `ACEITE` | A equipa aceitou a opção recomendada ou outra, e registou quem e quando. |
+| `REJEITADA` | A equipa recusou a proposta e não a substitui por outra. |
+| `SUBSTITUÍDA` | Uma decisão posterior passou a valer no lugar desta (indicar qual). |
+
+Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupostos assumidos até à decisão" no fim deste ficheiro.
+
+---
+
+## D1 — Componentes C8 e C9 fora do desenho do M2
+**Estado:** PROPOSTA
+**Contexto:** O relatório M2 agrupa os 42 objetos do 4SRS em oito componentes, C0 a C7 (secção 7.5, Tabela 27). O repositório tem dez componentes, C0 a C9, mais o emulador do gateway de sinalização. O C8 Atuação (`c8-atuacao`) e o C9 Acesso a Dados (`c9-acesso-dados`) não têm objetos 4SRS atribuídos nem linhas nas Tabelas 27 e 30. Ficheiros de referência: `compose.yaml`, `cmd/c8-atuacao/`, `cmd/c9-acesso-dados/`.
+**Opções:**
+- A) Manter C8 e C9 e acrescentar as linhas às Tabelas 27 e 30 do relatório — o código e a documentação ficam alinhados; é preciso atribuir objetos 4SRS a dois componentes novos. Prós: nenhum código muda. Contras: mais trabalho documental.
+- B) Remover C8 e C9 e voltar ao desenho de oito componentes — o relatório fica como está. Prós: menos documentação a alterar. Contras: obriga a reescrever a implementação (o C9 é o único acesso à base de dados, D5) e a retirar o C8 (D2).
+**Recomendação:** Opção A. O C9 resolve um problema real (só um componente tem credenciais da base operacional) e o C8 é a única forma de sinalização prevista (D2). Acrescentar as duas linhas às Tabelas 27 e 30 é trabalho de escrita, não de código. Ver também D5 e D2.
+**Consequências:** Tabelas 27 e 30 do relatório (T40); `compose.yaml` e `cmd/c8-atuacao`, `cmd/c9-acesso-dados` (T16, T29); estrutura de componentes do diagrama de implementação (T40).
+**RNF afetados:** RNF09 (rastreabilidade com a arquitetura lógica).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D2 — RNF12 e o componente C8 Atuação
+**Estado:** PROPOSTA
+**Contexto:** O RNF12 "Ausência de atuação física" está definido no M1 e repetido no M2 (Tabela 11, secção 7.4.8): «O sistema não envia comandos a cancelas, barreiras ou outros equipamentos». A secção 4.6 do M2 diz que a atuação «não contempla o envio de comandos físicos». O repositório tem a tabela `topologia.atuador` com `tipo = 'SINALIZACAO'` (`sql/operacional/04_topologia.sql`), o tópico `comandos-atuacao` (`scripts/criar_topicos.sh`) e o componente C8 que envia comandos a painéis de sinalização através do emulador do gateway. Isto contradiz a formulação atual do RNF12.
+**Opções:**
+- A) Reformular o RNF12 para "O sistema não envia comandos a cancelas, barreiras ou sensores. Só pode enviar estados a atuadores de sinalização (`SINALIZACAO`) registados na topologia." — mantém a sinalização, que é útil para o Gestor e para o cenário de realocação (`CAIS04`). Prós: fica coerente com o código. Contras: o RNF12 deixa de ser absoluto, e é preciso justificar a exceção no relatório.
+- B) Retirar o C8, a tabela `atuador`, o tópico `comandos-atuacao` e o emulador — o RNF12 fica como está. Prós: a restrição é total e simples de defender. Contras: perde-se a ligação a painéis de sinalização, que é MVP+; é preciso remover código e SQL já planeado.
+**Recomendação:** Opção A, com garantia em três sítios: ENUM `SINALIZACAO` na base de dados (`topologia.atuador`), verificação no C8 antes de cada envio (T29) e ACL do Kafka que só deixa o C8 escrever em `comandos-atuacao` (T38). O C8 é MVP+, por isso a opção B continua possível sem bloquear o MVP. A equipa deve decidir se a reformulação passa pelo relatório antes da entrega.
+**Consequências:** Texto do RNF12 e secção 4.6 do relatório (T40); `topologia.atuador`, `alocacao.comando_sinalizacao` (T05, T28); `c8-atuacao` e `emulador-gateway` (T29); ACL (T38).
+**RNF afetados:** RNF12.
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D3 — Tópicos de eventos entre componentes
+**Estado:** PROPOSTA
+**Contexto:** A Tabela 28 do M2 lista oito tópicos. O repositório (`scripts/criar_topicos.sh`) cria dezasseis: além dos oito do relatório, acrescenta `comandos-gestor`, `respostas-gestor`, `pedidos-bd`, `respostas-bd`, `indicadores`, `simulacao-resultados`, `comandos-atuacao` e `confirmacoes-atuacao`. Os tópicos novos são necessários para D4 (comandos do Gestor), D5 (acesso a dados por pedido/resposta) e D2 (atuação com confirmação). A ordem dos tópicos e as chaves de partição não estão definidas no M2.
+**Opções:**
+- A) Adotar os dezasseis tópicos e publicar o contrato em `docs/contratos.md` (T03), que substitui a Tabela 28 — uma fonte de verdade para mensagens e chaves. Prós: cada tópico tem dono, chave e tipo de mensagem. Contras: a Tabela 28 do relatório tem de ser reescrita.
+- B) Manter oito tópicos e encaminhar os comandos do Gestor, os pedidos à base de dados e a atuação por outros meios (por exemplo REST) — mantém o relatório. Prós: menos tópicos. Contras: quebra o padrão orientado a eventos, e o C7 e o C0 passariam a ter acoplamento direto.
+**Recomendação:** Opção A. Os tópicos extra não mudam o padrão principal (eventos sobre Kafka), apenas tornam explícitas as interações que o M2 deixou com REST. O contrato de T03 passa a ser a referência. Todos os tópicos têm dois partições (`KAFKA_NUM_PARTITIONS: 2`, Anexo A.8).
+**Consequências:** Tabela 28 do relatório (T40); `docs/contratos.md` e `internal/mensagens` (T03); `scripts/criar_topicos.sh` e `compose.yaml` (T06); encaminhamento dos comandos (T21, T22).
+**RNF afetados:** RNF08 (interoperabilidade entre componentes).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D4 — Comunicação do Gestor com os serviços (C0)
+**Estado:** PROPOSTA
+**Contexto:** O M2 diz que «as consultas e configurações pedidas pelo Gestor usam REST através do C0» (secção 7.5), e a Tabela 28 não inclui comandos. O repositório faz o C0 publicar em `comandos-gestor` e ler `respostas-gestor`, e ler de projeções próprias (`leitura.*`, ver `sql/operacional/07_leitura.sql`). O Gestor fala só com o C0, por HTTPS.
+**Opções:**
+- A) Escritas por `comandos-gestor` e `respostas-gestor`; leituras pelas projeções do próprio C0; REST/OpenAPI só entre o browser e o C0. Prós: o C0 não depende da disponibilidade de cada serviço para responder; as alterações passam pelo mesmo caminho que os eventos. Contras: uma escrita tem latência assíncrona e é preciso correlação (`correlacao_id`).
+- B) REST entre o C0 e cada serviço, como no M2. Prós: fluxo síncrono e mais simples de depurar. Contras: o C0 fica acoplado a cada serviço, e a falha de um serviço torna a interface inoperante.
+**Recomendação:** Opção A. Mantém o padrão orientado a eventos e permite a falha isolada de um componente (RNF09/isolamento). O REST fica só na fronteira com o Gestor, como o M2 já prevê para a autenticação. Esta opção muda o diagrama de implementação, por isso deve ficar escrita.
+**Consequências:** Secção 7.5 e diagrama de implementação (T40); `internal/gestor` e `internal/pedidoresposta` (T16, T22); C0 e aplicação web (T22–T25); T27 e T32 usam o mesmo mecanismo.
+**RNF afetados:** RNF04 (o C0 continua a ser o ponto único de autenticação), RNF08.
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D5 — Acesso à base de dados operacional (C9)
+**Estado:** PROPOSTA
+**Contexto:** O M2 mostra o protocolo «SQL» entre os serviços e as bases de dados (secção 7.8). No repositório, só o C9 tem credenciais da instância `mysql-operacional` (`sql/operacional/02_utilizador_c9.sh`). Os outros componentes pedem leituras e escritas por `pedidos-bd`/`respostas-bd` através de `internal/acessobd`. Isto acrescenta um salto Kafka a cada acesso, o que pode afetar o RNF01 (desempenho). O C2 é o caso mais sensível, porque escreve em `estado_virtual` a cada evento validado.
+**Opções:**
+- A) Manter o C9 como único acesso, incluindo o C2, desde que a medição da T16 dê p95 < 50 ms por pedido. Se não der, o C2 ganha credenciais próprias só para o esquema `estado_virtual`. Prós: segurança concentrada num só componente (RNF04). Contras: o salto Kafka pode ser lento.
+- B) Dar a cada serviço as suas credenciais e o acesso direto ao seu esquema (como no M2). Prós: menos latência e menos código. Contras: mais superfície de ataque e mais utilizadores MySQL para gerir.
+**Recomendação:** Opção A, mas só com a medição feita. Fica `PROPOSTA` até a T16 mostrar os números. Se o p95 não cumprir o limite, a decisão passa a B apenas para o C2 (e só para `estado_virtual`), e o restante continua pelo C9.
+**Consequências:** `sql/operacional/02_utilizador_c9.sh` e `03_estado_virtual.sql` (T16, T17, T18); medição de desempenho (T16, T37); RNF01 (T37).
+**RNF afetados:** RNF01 (desempenho), RNF04 (segurança de acesso).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D6 — Tópico `simulacao-resultados` e o C7
+**Estado:** PROPOSTA
+**Contexto:** O M2 diz que o C7 «não publica em nenhum tópico» (secção 7.5, RNF10). O repositório tem o tópico `simulacao-resultados` (chave `cenario_id`) publicado pelo C7 e lido pelo C0 (`scripts/criar_topicos.sh`). O C7 só se liga a `mysql-simulacao` (`sql/simulacao/02_utilizador_c7.sh`) e não deve escrever em tópicos de operação.
+**Opções:**
+- A) Aceitar: o C7 publica só resultados de simulação, nunca estado nem alocações. A ACL do Kafka garante-o (T38). Prós: o C0 consegue mostrar os resultados sem ler a base de simulação. Contras: o M2 tem de ser corrigido.
+- B) Retirar o tópico e o C0 lê os resultados da base `mysql-simulacao` — quebra o isolamento do C0 (só o C7 se liga à base de simulação). Contras: a regra de isolamento (RNF10) passa a ter exceção.
+**Recomendação:** Opção A. Preserva o isolamento porque o C7 só escreve no seu armazenamento e em `simulacao-resultados`, e nenhum outro componente publica nesse tópico.
+**Consequências:** Secção 7.5 do relatório (T40); ACL (T38); `cmd/c7-simulacao` e `cmd/c0-gateway` (T35, T24).
+**RNF afetados:** RNF10 (isolamento da simulação), RNF11 (reprodutibilidade).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D7 — Versão do Go
+**Estado:** PROPOSTA
+**Contexto:** O M2 indica Go 1.26 na Tabela 29 (radar tecnológico). O repositório usa Go 1.27.4 (`go.mod`) e `golang:1.27-alpine` (`Dockerfile`). Não há requisito funcional ligado à versão.
+**Opções:**
+- A) Atualizar o radar para Go 1.27 — o relatório fica coerente com o código. Prós: uma linha a alterar. Contras: nenhum.
+- B) Baixar o `go.mod` para 1.26 — retrocede o repositório sem motivo técnico. Contras: perde-se o suporte da versão atual e obriga a alterar o Dockerfile.
+**Recomendação:** Opção A. É uma correção documental sem impacto no código.
+**Consequências:** Tabela 29 do relatório (T40); `go.mod` e `Dockerfile` já estão corretos.
+**RNF afetados:** Nenhum diretamente (escolha tecnológica).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D8 — Numeração dos objetos 4SRS
+**Estado:** PROPOSTA
+**Contexto:** O M2 numera os objetos da topologia como O2.4.x (por exemplo O2.4.1.d «Configuração e Restrições dos Cais», O2.4.4.d «Inventário de Sensores e Cancelas»; secção 7.7). Os comentários SQL no repositório usam O2.3.x em `sql/operacional/04_topologia.sql` (O2.3.1.d a O2.3.4.d). Além disso, `sql/operacional/05_alocacao.sql` refere O2.1.3.d, que não existe no M2 (a alocação tem O2.1.2.d «Registo de Atribuições e Realocações»). Não há impacto de comportamento, só de rastreabilidade.
+**Opções:**
+- A) Usar a numeração do relatório (O2.4.x para a topologia) e corrigir os comentários SQL nos ficheiros novos — mantém a rastreabilidade com o M2. Os ficheiros `01`–`07` não se alteram (regra da secção 7 do contexto). Prós: uma numeração única. Contras: os comentários dos ficheiros antigos ficam errados.
+- B) Manter a numeração do repositório e corrigir o relatório — obriga a reescrever as tabelas do M2. Contras: mais trabalho documental.
+**Recomendação:** Opção A. Os comentários novos (tarefas T05 em diante) seguem a numeração do relatório. Os ficheiros `01`–`07` ficam como estão, e a divergência fica registada aqui.
+**Consequências:** Comentários de `sql/operacional/04_topologia.sql` e `05_alocacao.sql` (T05); tabela de rastreabilidade do relatório (T40).
+**RNF afetados:** RNF09 (rastreabilidade).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## Pressupostos assumidos até à decisão
+
+Até a equipa decidir estas entradas, todas as tarefas seguem a arquitetura que já está no repositório (secção 3 de `docs/tarefas/00-CONTEXTO-AGENTE.md`):
+
+- Dez componentes, C0 a C9, mais o emulador do gateway (D1).
+- A sinalização é feita só por `SINALIZACAO` através do C8, com o emulador (D2).
+- Dezasseis tópicos com dois partições, com o contrato em `docs/contratos.md` (D3).
+- O Gestor fala só com o C0, que escreve por `comandos-gestor` e lê de projeções próprias (D4).
+- Só o C9 acede à base operacional, até a medição da T16 decidir o contrário (D5).
+- O C7 publica só em `simulacao-resultados` (D6).
+- Go 1.27 (D7) e a numeração de objetos do relatório para os itens novos (D8).
+
+Qualquer alteração a estes pressupostos depende da decisão da equipa e passa a ser registada aqui como `ACEITE`, `REJEITADA` ou `SUBSTITUÍDA`.
+
+---
+
+## Perguntas para a reunião
+
+1. D2: reformular o RNF12 (opção A) ou retirar o C8 (opção B)? É a decisão com mais impacto.
+2. D5: aceitar a medição da T16 como critério, e quem a faz?
+3. D1: aprovar as linhas novas para C8 e C9 nas Tabelas 27 e 30?
+4. D3 e D4: aceitar o contrato `docs/contratos.md` como fonte da Tabela 28?
+5. D7 e D8: confirmar as correções de versão e de numeração no relatório.
