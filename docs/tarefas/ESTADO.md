@@ -11,21 +11,21 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T05 | POR FAZER | | | |
 | T06 | POR FAZER | | | |
 | T07 | POR FAZER | | | |
-| T08 | POR FAZER | | | |
-| T09 | POR FAZER | | | |
-| T10 | POR FAZER | | | |
-| T11 | POR FAZER | | | |
-| T12 | POR FAZER | | | |
+| T08 | FEITO | tarefa/T08-simulador-eventos | 2026-12-18 | `cmd/simulador` com 33 testes a passar; `--duracao` acrescentado (decisão PROPOSTA); sem push |
+| T09 | FEITO | tarefa/T09-stub-escalas | 2026-12-18 | GET /escalas(.csv), POST /controlo/escalas, `escalas_indisponivel`; secção 6 de contratos.md; sem push |
+| T10 | BLOQUEADO | tarefa/T10-zigsim-gps | 2026-12-18 | parcial: parser, geofence com histerese e receção no C1 feitos e testados; falta o uuid do telemóvel (o datagrama real não o traz) para registar GPS-01; polígono é TODO; sem push |
+| T11 | FEITO | tarefa/T11-c1-rececao | 2026-12-18 | receção HTTP/UDP, cadeia com passagens; testes com -race; C1 no Compose; sem push |
+| T12 | FEITO | tarefa/T12-c1-validacao | 2026-12-18 | nove regras em Validar(), inventário com versões, publicar-topologia para desenvolvimento; T21 ainda por fazer; sem push |
 | T13 | POR FAZER | | | |
 | T14 | POR FAZER | | | |
 | T15 | POR FAZER | | | |
-| T16 | POR FAZER | | | |
-| T17 | POR FAZER | | | |
+| T16 | FEITO | tarefa/T16-c9-pedido-resposta | 2026-12-18 | C9 + pedidoresposta + acessobd; integração a passar; 2 réplicas p50 22,7 ms, p95 44,7 ms, p99 52,1 ms (2000 pedidos); sql/ de T05 trazido de 5dfdd1b; sem push |
+| T17 | FEITO | tarefa/T17-c9-operacoes | 2026-12-18 | 24 operações (estado, topologia, leitura) com testes de integração a passar; limpar_projecao testado só na recusa; secção 7 de contratos.md; sem push |
 | T18 | POR FAZER | | | |
 | T19 | POR FAZER | | | |
 | T20 | POR FAZER | | | |
-| T21 | POR FAZER | | | |
-| T22 | POR FAZER | | | |
+| T21 | FEITO | tarefa/T21-c3-topologia | 2026-12-18 | carga inicial, comandos topologia.* com regras de conflito, publicação em configuracao; testes com fakes; verificado ao vivo (criar, editar, versão antiga 409, fechar, remover); RNF09 fica para depois de T26; sem push |
+| T22 | FEITO | tarefa/T22-c0-gateway-api | 2026-12-18 | internal/gestor (cliente e servidor, integração a passar), C0 com rotas, SSE, OpenAPI válido (Redocly); projeções provisórias (T24); autenticação em porta até T23; sem push |
 | T23 | POR FAZER | | | |
 | T24 | POR FAZER | | | |
 | T25 | POR FAZER | | | |
