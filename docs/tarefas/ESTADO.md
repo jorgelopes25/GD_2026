@@ -16,7 +16,7 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T10 | FEITO | tarefa/T10-zigsim-gps | 2026-12-21 | parser no formato real, GPS-01 (uuid 1234), geofence e histerese; verificado ao vivo (SAIDA e ENTRADA em eventos-validados); falta a equipa confirmar o polígono em dados/geofence.json |
 | T11 | FEITO | tarefa/T11-c1-rececao | 2026-12-18 | receção HTTP/UDP, cadeia com passagens; testes com -race; C1 no Compose; sem push |
 | T12 | FEITO | tarefa/T12-c1-validacao | 2026-12-18 | nove regras em Validar(), inventário com versões, publicar-topologia para desenvolvimento; T21 ainda por fazer; sem push |
-| T13 | POR FAZER | | | |
+| T13 | FEITO | tarefa/T13-c1-dedup-ordenacao | 2026-12-21 | deduplicador com TTL/máximo, ordenador com janela de 2s, 7 testes a passar com race; sem push |
 | T14 | POR FAZER | | | |
 | T15 | POR FAZER | | | |
 | T16 | FEITO | tarefa/T16-c9-pedido-resposta | 2026-12-18 | C9 + pedidoresposta + acessobd; integração a passar; 2 réplicas p50 22,7 ms, p95 44,7 ms, p99 52,1 ms (2000 pedidos); sql/ de T05 trazido de 5dfdd1b; sem push |
