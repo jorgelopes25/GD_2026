@@ -95,10 +95,13 @@ func correr(ctx context.Context, b *servico.Base) error {
 		return err
 	}
 	publicador := novoPublicador(prod, b.Metricas, b.Log)
+	ttlDedup := config.Duracao("TTL_DEDUP", 10*time.Minute)
+	maxDedup := config.Inteiro("MAX_DEDUP", 200000)
+	janelaOrdenacao := config.Duracao("JANELA_ORDENACAO", 2*time.Second)
 	cadeia := novaCadeia(entrada, capacidade, b.Log, publicador,
 		&Validador{Inventario: inventario, Config: validacao, Reg: b.Metricas},
-		&Passagem{NomeFiltro: "deduplicador"},
-		&Passagem{NomeFiltro: "ordenador"},
+		NovoDeduplicador(ttlDedup, maxDedup, b.Relogio, b.Metricas, b.Log),
+		NovoOrdenador(janelaOrdenacao, b.Relogio, b.Log),
 	)
 	// A cadeia não usa o contexto de paragem: esvazia-se sozinha. Só é cancelada se passar o prazo.
 	ctxCadeia, cancelarCadeia := context.WithCancel(context.Background())
