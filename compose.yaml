@@ -141,6 +141,9 @@ services:
       PORTA_UDP: "9000"
       PORTA_UDP_ZIGSIM: "9001"
       URL_ESCALAS: http://simulador:8090/escalas
+      FICHEIRO_GEOFENCE: /dados/geofence.json
+    volumes:
+      - ./dados:/dados:ro
 
   c2-estado-virtual:
     <<: *servico-go

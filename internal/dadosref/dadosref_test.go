@@ -52,8 +52,8 @@ func TestContagensDaTopologiaDeReferencia(t *testing.T) {
 	if len(topo.Espacos) != 54 {
 		t.Errorf("espaços = %d; esperado 54", len(topo.Espacos))
 	}
-	if len(topo.Fontes) != 54 {
-		t.Errorf("fontes = %d; esperado 54", len(topo.Fontes))
+	if len(topo.Fontes) != 55 {
+		t.Errorf("fontes = %d; esperado 55", len(topo.Fontes))
 	}
 	if len(topo.Atuadores) != 12 {
 		t.Errorf("atuadores = %d; esperado 12", len(topo.Atuadores))

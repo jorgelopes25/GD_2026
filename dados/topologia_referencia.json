@@ -1116,6 +1116,13 @@
       "tipo_fonte": "CANCELA",
       "espaco_id": "ACESSO-S",
       "ativa": true
+    },
+    {
+      "fonte_id": "GPS-01",
+      "tipo_fonte": "GPS",
+      "espaco_id": "ACESSO-N",
+      "ativa": true,
+      "identificador_externo": "1234"
     }
   ],
   "atuadores": [

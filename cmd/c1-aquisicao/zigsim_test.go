@@ -22,7 +22,8 @@ var agoraZig = time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 // poligonoDeTeste é o retângulo de exemplo de dados/geofence.json, com uma aresta a passar por 41.45.
 var poligonoDeTeste = Poligono{{41.44, -8.36}, {41.46, -8.36}, {41.46, -8.33}, {41.44, -8.33}}
 
-func TestZigParserLeOExemploReal(t *testing.T) {
+func TestZigParserLeOFormatoReal(t *testing.T) {
+	// Datagrama com a estrutura exata da app (coordenadas e nome do telemóvel fictícios).
 	bruto, err := os.ReadFile(exemploZig)
 	if err != nil {
 		t.Fatal(err)
@@ -31,12 +32,30 @@ func TestZigParserLeOExemploReal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Latitude != 41.45 || p.Longitude != -8.345 {
-		t.Fatalf("coordenadas = %v, %v", p.Latitude, p.Longitude)
+	if p.UUID != "1234" || p.Latitude != 41.45 || p.Longitude != -8.345 {
+		t.Fatalf("posição = %+v", p)
 	}
-	// O datagrama real não traz uuid nem timestamp: o parser não inventa nenhum.
-	if p.UUID != "" || p.Instante != nil {
-		t.Fatalf("uuid %q e instante %v: não deviam existir no exemplo", p.UUID, p.Instante)
+	if want := time.Date(2026, 12, 21, 16, 48, 54, 866_000_000, time.UTC); p.Instante == nil || !p.Instante.Equal(want) {
+		t.Fatalf("instante = %v; esperado %v", p.Instante, want)
+	}
+}
+
+func TestZigTimestampDeVeraoConverteParaUTC(t *testing.T) {
+	// Em julho, Lisboa está em UTC+1. Sem a conversão, o C1 recusaria tudo como TIMESTAMP_FUTURO.
+	got := instanteDoZig(json.RawMessage(`"2026/07/01 17:00:00.000"`))
+	if want := time.Date(2026, 7, 1, 16, 0, 0, 0, time.UTC); got == nil || !got.Equal(want) {
+		t.Fatalf("instante = %v; esperado %v", got, want)
+	}
+}
+
+func TestZigCabecalhoEIgnoradoSemAnomalia(t *testing.T) {
+	z, _, _ := zigDeTeste(t, "1234")
+	bruto, err := os.ReadFile("testdata/zigsim_cabecalho.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if itens, an := z.processar(bruto, agoraZig); len(itens) != 0 || an != nil {
+		t.Fatalf("cabeçalho: itens %v, anomalia %+v; esperado nada", itens, an)
 	}
 }
 
@@ -82,7 +101,7 @@ func TestGeofencePontosDentroForaEFronteira(t *testing.T) {
 		{"fronteira a sul", 41.44, -8.345, true},
 		{"canto", 41.46, -8.33, true},
 		{"logo fora da fronteira leste", 41.45, -8.3299, false},
-		{"exemplo real do ZIG SIM", 41.45, -8.345, true},
+		{"exemplo de testdata", 41.45, -8.345, true},
 	}
 	for _, c := range casos {
 		if got := poligonoDeTeste.Contem(c.lat, c.lon); got != c.dentro {
@@ -141,9 +160,7 @@ func datagrama(uuid string, lat, lon float64) []byte {
 
 func TestZigSemUuidOuDesconhecidoEAnomalia(t *testing.T) {
 	z, _, _ := zigDeTeste(t, "UUID-REGISTADO")
-	// Exemplo real sem uuid.
-	bruto, _ := os.ReadFile(exemploZig)
-	_, an := z.processar(bruto, agoraZig)
+	_, an := z.processar([]byte(`{"gps":{"latitude":41.45,"longitude":-8.345}}`), agoraZig)
 	if an == nil || an.Motivo != mensagens.MotivoSensorDesconhecido {
 		t.Fatalf("sem uuid: anomalia = %+v", an)
 	}

@@ -17,9 +17,9 @@ func TestArranqueComBaseVaziaGravaEPublicaAReferencia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 1 parque + 54 espaços + 54 fontes + 12 atuadores.
-	if len(arm.gravados) != 121 || n != 121 || len(pub.lista()) != 121 {
-		t.Fatalf("gravados %d, publicados %d (n=%d); esperado 121", len(arm.gravados), len(pub.lista()), n)
+	// 1 parque + 54 espaços + 55 fontes + 12 atuadores.
+	if len(arm.gravados) != 122 || n != 122 || len(pub.lista()) != 122 {
+		t.Fatalf("gravados %d, publicados %d (n=%d); esperado 122", len(arm.gravados), len(pub.lista()), n)
 	}
 	// O parque é gravado primeiro: as referências dependem dele.
 	if arm.gravados[0] != "PARQUE:CCTB" {

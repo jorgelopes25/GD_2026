@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"time"
+	_ "time/tzdata" // a imagem alpine não traz fusos; sem isto, Europe/Lisbon falharia no contentor
 
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
@@ -24,7 +25,8 @@ type posicaoZig struct {
 // chamada usa o instante de receção.
 func lerZigSIM(bruto []byte) (posicaoZig, error) {
 	var d struct {
-		Device *struct {
+		SensorInfo json.RawMessage `json:"sensorinfo"`
+		Device     *struct {
 			UUID string `json:"uuid"`
 		} `json:"device"`
 		UUID       string          `json:"uuid"`
@@ -40,6 +42,10 @@ func lerZigSIM(bruto []byte) (posicaoZig, error) {
 	gps := d.GPS
 	if gps == nil && d.SensorData != nil {
 		gps = d.SensorData.GPS
+	}
+	if gps == nil && d.SensorData == nil && len(d.SensorInfo) > 0 {
+		// Cabeçalho que a app envia ao ligar: lista os sensores, sem leituras. Não é uma posição.
+		return posicaoZig{}, errCabecalho
 	}
 	if gps == nil || gps.Latitude == nil || gps.Longitude == nil {
 		return posicaoZig{}, errCampoEmFalta{"gps"}
@@ -58,6 +64,20 @@ type coordenadas struct {
 	Longitude *float64 `json:"longitude"`
 }
 
+// errCabecalho marca o datagrama de cabeçalho do ZIG SIM (sensorinfo, sem leituras).
+var errCabecalho = errors.New("cabeçalho do ZIG SIM")
+
+// fusoZig é o fuso em que o telemóvel escreve as horas (Portugal). Em dezembro é UTC; no verão, UTC+1.
+var fusoZig = carregarFuso("Europe/Lisbon")
+
+func carregarFuso(nome string) *time.Location {
+	loc, err := time.LoadLocation(nome)
+	if err != nil {
+		return time.UTC
+	}
+	return loc
+}
+
 // errCampoEmFalta diz qual o campo que o datagrama não tem.
 type errCampoEmFalta struct{ campo string }
 
@@ -71,6 +91,11 @@ func instanteDoZig(bruto json.RawMessage) *time.Time {
 	var texto string
 	if json.Unmarshal(bruto, &texto) == nil {
 		if t, err := time.Parse(time.RFC3339Nano, texto); err == nil {
+			t = t.UTC()
+			return &t
+		}
+		// Formato da app: "2026/12/21 16:48:54.866", na hora local do telemóvel.
+		if t, err := time.ParseInLocation("2006/01/02 15:04:05.000", texto, fusoZig); err == nil {
 			t = t.UTC()
 			return &t
 		}
@@ -139,6 +164,9 @@ func (z *zigSIM) ouvir(rel relogio.Relogio) {
 // É a parte sem rede: testável diretamente.
 func (z *zigSIM) processar(bruto []byte, agora time.Time) ([]Item, *mensagens.Anomalia) {
 	p, err := lerZigSIM(bruto)
+	if errors.Is(err, errCabecalho) {
+		return nil, nil
+	}
 	if err != nil {
 		motivo := mensagens.MotivoValorInvalido
 		var falta errCampoEmFalta
