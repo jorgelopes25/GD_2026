@@ -21,7 +21,7 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T15 | FEITO | tarefa/T15-c1-testes | 2026-12-22 | Tabela 4.5 (8 casos), reordenação, cadeia real com relogio.Falso; topologia de referência carregada; testdata/tabela45/; sem push |
 | T16 | FEITO | tarefa/T16-c9-pedido-resposta | 2026-12-18 | C9 + pedidoresposta + acessobd; integração a passar; 2 réplicas p50 22,7 ms, p95 44,7 ms, p99 52,1 ms (2000 pedidos); sql/ de T05 trazido de 5dfdd1b; sem push |
 | T17 | FEITO | tarefa/T17-c9-operacoes | 2026-12-18 | 24 operações (estado, topologia, leitura) com testes de integração a passar; limpar_projecao testado só na recusa; secção 7 de contratos.md; sem push |
-| T18 | POR FAZER | | | |
+| T18 | EM CURSO | tarefa/T18-c2-aplicacao-eventos | 2026-12-22 | Lógica de máquina de estados (transicoes.go, 10 testes) completa; falta aplicador (ciclo, C9, Kafka); sem push |
 | T19 | POR FAZER | | | |
 | T20 | POR FAZER | | | |
 | T21 | FEITO | tarefa/T21-c3-topologia | 2026-12-18 | carga inicial, comandos topologia.* com regras de conflito, publicação em configuracao; testes com fakes; verificado ao vivo (criar, editar, versão antiga 409, fechar, remover); RNF09 fica para depois de T26; sem push |
