@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
@@ -49,7 +50,29 @@ func correr(ctx context.Context, b *servico.Base) error {
 		return err
 	}
 
-	// Criar aplicador.
+	// Verificar se em modo reconstrução.
+	reconstruir := os.Getenv("RECONSTRUIR") == "true"
+	if reconstruir {
+		// Verificar confirmação de segurança.
+		if os.Getenv("CONFIRMAR_RECONSTRUCAO") != "sim" {
+			b.Log.Error("reconstrução recusada: CONFIRMAR_RECONSTRUCAO != 'sim'")
+			return nil
+		}
+		b.Log.Info("RECONSTRUIR=true, CONFIRMAR_RECONSTRUCAO=sim: iniciando reconstrução")
+
+		// Criar aplicador em modo reconstrução (sem publicação).
+		aplicador := NovoAplicadorReconstrucao(prod, b.Log, b.Metricas, b.Relogio)
+
+		// Executar reconstrução.
+		if err := Reconstrucao(ctx, aplicador, b.Log); err != nil {
+			b.Log.Error("reconstrução falhou", "erro", err)
+			return err
+		}
+		b.Log.Info("reconstrução completada")
+		return nil
+	}
+
+	// Modo normal: criar aplicador e executar.
 	aplicador := NovoAplicador(prod, b.Log, b.Metricas, b.Relogio)
 
 	// Executar aplicador (aguarda até cancelamento do contexto).

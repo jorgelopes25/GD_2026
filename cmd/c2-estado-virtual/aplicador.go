@@ -13,14 +13,16 @@ import (
 
 // Aplicador é o ciclo principal que consome eventos e aplica transições de estado.
 type Aplicador struct {
-	produtor    *kafka.Produtor
-	log         *slog.Logger
-	reg         *metricas.Registo
-	rel         relogio.Relogio
-	topologia   *Topologia
-	cache       *Cache
-	latencia    *metricas.Latencia
-	duplicados  *metricas.Contador
+	produtor       *kafka.Produtor
+	log            *slog.Logger
+	reg            *metricas.Registo
+	rel            relogio.Relogio
+	topologia      *Topologia
+	cache          *Cache
+	latencia       *metricas.Latencia
+	duplicados     *metricas.Contador
+	naoPublicar    bool
+	eventosLidos   int64
 }
 
 // NovoAplicador cria um novo aplicador.
@@ -35,6 +37,13 @@ func NovoAplicador(produtor *kafka.Produtor, log *slog.Logger, reg *metricas.Reg
 		latencia:   reg.Latencia("latencia_evento_estado"),
 		duplicados: reg.Contador("duplicados_bd"),
 	}
+}
+
+// NovoAplicadorReconstrucao cria um aplicador em modo reconstrução (sem publicação).
+func NovoAplicadorReconstrucao(produtor *kafka.Produtor, log *slog.Logger, reg *metricas.Registo, rel relogio.Relogio) *Aplicador {
+	a := NovoAplicador(produtor, log, reg, rel)
+	a.naoPublicar = true
+	return a
 }
 
 // Executar inicia o aplicador (não implementado completamente - requer integração com C9/Kafka).
@@ -100,8 +109,8 @@ func (a *Aplicador) ProcessarEvento(ctx context.Context, ev mensagens.EventoVali
 	decisao := Decidir(tipoEspaco, atual, parque, ev)
 
 	if !decisao.Aplicado {
-		// Publicar anomalia se houver.
-		if decisao.Anomalia != nil {
+		// Publicar anomalia se houver (não em modo reconstrução).
+		if !a.naoPublicar && decisao.Anomalia != nil {
 			a.publicarAnomalia(ctx, ev, *decisao.Anomalia, decisao.Detalhe)
 		}
 		return nil
@@ -120,8 +129,11 @@ func (a *Aplicador) ProcessarEvento(ctx context.Context, ev mensagens.EventoVali
 	estadoAtual.UltimoEventoEm = &now
 	a.cache.AtualizarEspaco(estadoAtual)
 
-	// Publicar mudança de estado do espaço.
-	if decisao.EstadoNovo != nil {
+	// Contar eventos processados na reconstrução.
+	a.eventosLidos++
+
+	// Publicar mudança de estado do espaço (se não em modo reconstrução).
+	if !a.naoPublicar && decisao.EstadoNovo != nil {
 		a.publicarEstadoEspaco(ctx, ev.EspacoID, *decisao.EstadoNovo)
 	}
 
@@ -129,7 +141,9 @@ func (a *Aplicador) ProcessarEvento(ctx context.Context, ev mensagens.EventoVali
 	if decisao.DeltaParque != 0 {
 		parqueCache.Ocupados += decisao.DeltaParque
 		a.cache.AtualizarParque(parqueCache)
-		a.publicarEstadoParque(ctx, parqueCache)
+		if !a.naoPublicar {
+			a.publicarEstadoParque(ctx, parqueCache)
+		}
 	}
 
 	return nil
@@ -163,4 +177,9 @@ func (a *Aplicador) publicarAnomalia(ctx context.Context, ev mensagens.EventoVal
 	}
 
 	a.log.Debug("publicar anomalia", "anomalia_id", anom.AnomaliaID, "motivo", anom.Motivo)
+}
+
+// ObterCache retorna o cache para acesso externo (p. ex. teste).
+func (a *Aplicador) ObterCache() *Cache {
+	return a.cache
 }
