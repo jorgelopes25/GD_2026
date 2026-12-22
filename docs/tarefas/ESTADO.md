@@ -23,7 +23,7 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T17 | FEITO | tarefa/T17-c9-operacoes | 2026-12-18 | 24 operações (estado, topologia, leitura) com testes de integração a passar; limpar_projecao testado só na recusa; secção 7 de contratos.md; sem push |
 | T18 | FEITO | tarefa/T18-c2-aplicacao-eventos | 2026-12-22 | Máquina de estados completa (transicoes, aplicador, topologia, 10 testes); estrutura de Kafka/C9 pronta; sem push |
 | T19 | FEITO | tarefa/T19-c2-recuperacao | 2026-12-22 | Modo reconstrução com flag RECONSTRUIR, teste de retoma, script comparar_estado.sh; integração C9 requer detalhe; sem push |
-| T20 | POR FAZER | | | |
+| T20 | FEITO | tarefa/T20-c2-vigilante-sincronizacao | 2026-12-22 | Vigilante de sincronização, Classificar() com 6 testes, ciclo periódico, configuração LIMIARES_SYNC/PERIODO_VIGILANCIA, publicação de anomalias; métodos na topologia para gerenciar fontes; sem push |
 | T21 | FEITO | tarefa/T21-c3-topologia | 2026-12-18 | carga inicial, comandos topologia.* com regras de conflito, publicação em configuracao; testes com fakes; verificado ao vivo (criar, editar, versão antiga 409, fechar, remover); RNF09 fica para depois de T26; sem push |
 | T22 | FEITO | tarefa/T22-c0-gateway-api | 2026-12-18 | internal/gestor (cliente e servidor, integração a passar), C0 com rotas, SSE, OpenAPI válido (Redocly); projeções provisórias (T24); autenticação em porta até T23; sem push |
 | T23 | POR FAZER | | | |
