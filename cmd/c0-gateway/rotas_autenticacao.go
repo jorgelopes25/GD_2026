@@ -26,7 +26,7 @@ func (sm *SessoesMiddleware) Proteger(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token := ExtraireToken(r)
 		if token == "" {
-			escreverErro(w, http.StatusUnauthorized, codigoNaoAutenticado, MensagemCredenciaisInvalidas)
+			escreverErro(w, http.StatusUnauthorized, string(mensagens.CodigoProibido), MensagemCredenciaisInvalidas)
 			return
 		}
 
@@ -35,7 +35,7 @@ func (sm *SessoesMiddleware) Proteger(h http.HandlerFunc) http.HandlerFunc {
 
 		utilizador, papel, err := sm.gs.ObterSessao(r.Context(), tokenHash, agora)
 		if err != nil {
-			escreverErro(w, http.StatusUnauthorized, codigoNaoAutenticado, MensagemCredenciaisInvalidas)
+			escreverErro(w, http.StatusUnauthorized, string(mensagens.CodigoProibido), MensagemCredenciaisInvalidas)
 			return
 		}
 
@@ -53,14 +53,14 @@ func (sm *SessoesMiddleware) Proteger(h http.HandlerFunc) http.HandlerFunc {
 func (sm *SessoesMiddleware) ProtegerEscrita(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-Requested-With") != "twinpark" {
-			escreverErro(w, http.StatusForbidden, codigoProibido, "proteção CSRF: cabeçalho X-Requested-With ausente")
+			escreverErro(w, http.StatusForbidden, string(mensagens.CodigoProibido), "proteção CSRF: cabeçalho X-Requested-With ausente")
 			return
 		}
 
 		sm.Proteger(func(w http.ResponseWriter, r *http.Request) {
 			papel, ok := r.Context().Value(chavePapel{}).(string)
 			if !ok || papel != "GESTOR" {
-				escreverErro(w, http.StatusForbidden, codigoProibido, "papel insuficiente")
+				escreverErro(w, http.StatusForbidden, string(mensagens.CodigoProibido), "papel insuficiente")
 				return
 			}
 			h(w, r)
@@ -90,7 +90,7 @@ func (d *Dependencias) rotaSessao(sm *SessoesMiddleware, mux *http.ServeMux) {
 func (d *Dependencias) login(w http.ResponseWriter, r *http.Request) {
 	var corpo CorpoLogin
 	if err := json.NewDecoder(r.Body).Decode(&corpo); err != nil {
-		escreverErro(w, http.StatusBadRequest, codigoInvalido, "corpo JSON inválido")
+		escreverErro(w, http.StatusBadRequest, string(mensagens.CodigoInvalido), "corpo JSON inválido")
 		return
 	}
 
@@ -99,26 +99,26 @@ func (d *Dependencias) login(w http.ResponseWriter, r *http.Request) {
 
 	ga := NovoGestorAutenticacao(d.Comandos, d.Log)
 	if err := ga.VerificarTentativas(r.Context(), chaveIP, agora); err != nil {
-		escreverErro(w, http.StatusTooManyRequests, codigoMuitoRapido, "demasiadas tentativas falhas")
+		escreverErro(w, http.StatusTooManyRequests, "MUITO_RAPIDO", "demasiadas tentativas falhas")
 		return
 	}
 
 	utilizador, papel, err := ga.ObterUtilizador(r.Context(), corpo.Utilizador)
 	if err != nil {
 		ga.RegistarTentativaFalhada(chaveIP, agora)
-		escreverErro(w, http.StatusUnauthorized, codigoNaoAutenticado, MensagemCredenciaisInvalidas)
+		escreverErro(w, http.StatusUnauthorized, string(mensagens.CodigoProibido), MensagemCredenciaisInvalidas)
 		return
 	}
 
 	if !VerificarSenha(corpo.PalavraChave, "") {
 		ga.RegistarTentativaFalhada(chaveIP, agora)
-		escreverErro(w, http.StatusUnauthorized, codigoNaoAutenticado, MensagemCredenciaisInvalidas)
+		escreverErro(w, http.StatusUnauthorized, string(mensagens.CodigoProibido), MensagemCredenciaisInvalidas)
 		return
 	}
 
 	token, err := GerarToken()
 	if err != nil {
-		escreverErro(w, http.StatusInternalServerError, codigoErroInterno, "não conseguiu gerar token")
+		escreverErro(w, http.StatusInternalServerError, string(mensagens.CodigoErroInterno), "não conseguiu gerar token")
 		return
 	}
 
@@ -126,7 +126,7 @@ func (d *Dependencias) login(w http.ResponseWriter, r *http.Request) {
 	gs := NovoGestorSessoes(d.Comandos, d.Relogio)
 	if err := gs.CriarSessao(r.Context(), tokenHash, utilizador, papel, agora); err != nil {
 		d.Log.Error("criar sessão", "erro", err)
-		escreverErro(w, http.StatusInternalServerError, codigoErroInterno, "não conseguiu criar sessão")
+		escreverErro(w, http.StatusInternalServerError, string(mensagens.CodigoErroInterno), "não conseguiu criar sessão")
 		return
 	}
 
@@ -134,17 +134,16 @@ func (d *Dependencias) login(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Set-Cookie", CookieSeguro(token, agora.Add(15*60), false, true).String())
 
-	escreverDados(w, http.StatusOK, RespostaLogin{
-		Utilizador: utilizador,
-		Papel:      papel,
-	})
+	resp := RespostaLogin{Utilizador: utilizador, Papel: papel}
+	b, _ := json.Marshal(resp)
+	escreverDados(w, http.StatusOK, json.RawMessage(b))
 }
 
 // logout trata DELETE /api/sessao.
 func (d *Dependencias) logout(w http.ResponseWriter, r *http.Request) {
 	token := ExtraireToken(r)
 	if token == "" {
-		escreverErro(w, http.StatusBadRequest, codigoInvalido, "sem sessão ativa")
+		escreverErro(w, http.StatusBadRequest, string(mensagens.CodigoInvalido), "sem sessão ativa")
 		return
 	}
 
@@ -163,10 +162,12 @@ func (d *Dependencias) obterEu(w http.ResponseWriter, r *http.Request) {
 	utilizador := utilizadorDe(r)
 	papel := papelDe(r)
 
-	escreverDados(w, http.StatusOK, map[string]any{
+	dados := map[string]any{
 		"utilizador": utilizador,
 		"papel":      papel,
-	})
+	}
+	b, _ := json.Marshal(dados)
+	escreverDados(w, http.StatusOK, json.RawMessage(b))
 }
 
 // extrairIP extrai o IP do cliente do pedido.
@@ -177,19 +178,10 @@ func extrairIP(r *http.Request) string {
 		return strings.TrimSpace(ip)
 	}
 
-	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if ip == "" {
-		ip = r.RemoteAddr
+	var host string
+	host, _, _ = net.SplitHostPort(r.RemoteAddr)
+	if host == "" {
+		host = r.RemoteAddr
 	}
-	return ip
+	return host
 }
-
-// Códigos de erro
-const (
-	codigoNaoAutenticado = "NAO_AUTENTICADO"
-	codigoProibido       = "PROIBIDO"
-	codigoInvalido       = "INVALIDO"
-	codigoMuitoRapido    = "MUITO_RAPIDO"
-	codigoErroInterno    = "ERRO_INTERNO"
-	codigoSemAutenticacao = "SEM_AUTENTICACAO"
-)
