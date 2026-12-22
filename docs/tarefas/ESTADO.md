@@ -18,7 +18,7 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T12 | FEITO | tarefa/T12-c1-validacao | 2026-12-18 | nove regras em Validar(), inventário com versões, publicar-topologia para desenvolvimento; T21 ainda por fazer; sem push |
 | T13 | FEITO | tarefa/T13-c1-dedup-ordenacao | 2026-12-21 | deduplicador com TTL/máximo, ordenador com janela de 2s, 7 testes a passar com race; sem push |
 | T14 | FEITO | tarefa/T14-c1-adaptador-escalas | 2026-12-22 | consultor periódico de escalas, publica alterações (hash), 6 testes; exceção autorizada RNF12; sem push |
-| T15 | POR FAZER | | | |
+| T15 | FEITO | tarefa/T15-c1-testes | 2026-12-22 | Tabela 4.5 (8 casos), reordenação, cadeia real com relogio.Falso; topologia de referência carregada; testdata/tabela45/; sem push |
 | T16 | FEITO | tarefa/T16-c9-pedido-resposta | 2026-12-18 | C9 + pedidoresposta + acessobd; integração a passar; 2 réplicas p50 22,7 ms, p95 44,7 ms, p99 52,1 ms (2000 pedidos); sql/ de T05 trazido de 5dfdd1b; sem push |
 | T17 | FEITO | tarefa/T17-c9-operacoes | 2026-12-18 | 24 operações (estado, topologia, leitura) com testes de integração a passar; limpar_projecao testado só na recusa; secção 7 de contratos.md; sem push |
 | T18 | POR FAZER | | | |
