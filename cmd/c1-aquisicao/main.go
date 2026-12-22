@@ -103,6 +103,14 @@ func correr(ctx context.Context, b *servico.Base) error {
 		NovoDeduplicador(ttlDedup, maxDedup, b.Relogio, b.Metricas, b.Log),
 		NovoOrdenador(janelaOrdenacao, b.Relogio, b.Log),
 	)
+
+	// Consultor de Escalas Horárias (em background).
+	urlEscalas := config.Texto("URL_ESCALAS", "http://localhost:8090/escalas")
+	periodoEscalas := config.Duracao("PERIODO_ESCALAS", 30*time.Second)
+	janelaEscalas := config.Duracao("JANELA_ESCALAS", 24*time.Hour)
+	timeoutEscalas := config.Duracao("TIMEOUT_ESCALAS", 5*time.Second)
+	consultorEscalas := NovoConsultorEscalas(urlEscalas, periodoEscalas, janelaEscalas, timeoutEscalas, b.Relogio, prod, b.Metricas, b.Log)
+	go consultorEscalas.Executar(ctx)
 	// A cadeia não usa o contexto de paragem: esvazia-se sozinha. Só é cancelada se passar o prazo.
 	ctxCadeia, cancelarCadeia := context.WithCancel(context.Background())
 	defer cancelarCadeia()

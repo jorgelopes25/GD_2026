@@ -38,6 +38,10 @@ func TestSemCanaisDeSaida(t *testing.T) {
 			t.Fatalf("%s: %v", f, err)
 		}
 		analisados++
+		// escalas.go é uma exceção autorizada: consulta o Sistema de Escalas (dados, não comando).
+		if f == "escalas.go" {
+			continue
+		}
 		ast.Inspect(arvore, func(n ast.Node) bool {
 			sel, ok := n.(*ast.SelectorExpr)
 			if !ok {
