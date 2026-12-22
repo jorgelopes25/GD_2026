@@ -11,6 +11,14 @@ type Topologia struct {
 	parqueCapacidade int                                   // capacidade total do parque
 	espacos          map[string]mensagens.TipoEspaco      // espaco_id → tipo
 	capacidades      map[string]int                        // espaco_id → capacidade (ou 0 se não aplicável)
+	fontes           map[string]FonteTopologia             // fonte_id → informações da fonte
+}
+
+// FonteTopologia armazena informações sobre uma fonte de dados.
+type FonteTopologia struct {
+	TipoFonte mensagens.TipoFonte
+	Ativa     bool
+	EspacoID  string
 }
 
 // NovaTopologia cria uma nova topologia vazia.
@@ -18,6 +26,7 @@ func NovaTopologia() *Topologia {
 	return &Topologia{
 		espacos:     make(map[string]mensagens.TipoEspaco),
 		capacidades: make(map[string]int),
+		fontes:      make(map[string]FonteTopologia),
 	}
 }
 
@@ -42,6 +51,16 @@ func (t *Topologia) AplicarParque(p mensagens.Parque) error {
 	return nil
 }
 
+// AplicarFonte regista uma fonte da topologia.
+func (t *Topologia) AplicarFonte(f mensagens.Fonte) error {
+	t.fontes[f.FonteID] = FonteTopologia{
+		TipoFonte: f.TipoFonte,
+		Ativa:     f.Ativa,
+		EspacoID:  f.EspacoID,
+	}
+	return nil
+}
+
 // ObterTipo devolve o tipo de um espaço, ou false se desconhecido.
 func (t *Topologia) ObterTipo(espacoID string) (mensagens.TipoEspaco, bool) {
 	tipo, existe := t.espacos[espacoID]
@@ -51,6 +70,20 @@ func (t *Topologia) ObterTipo(espacoID string) (mensagens.TipoEspaco, bool) {
 // ObterCapacidade devolve a capacidade de um espaço (0 se não aplicável ou desconhecido).
 func (t *Topologia) ObterCapacidade(espacoID string) int {
 	return t.capacidades[espacoID]
+}
+
+// ObterTipoFonte devolve o tipo de uma fonte, ou "" se desconhecida.
+func (t *Topologia) ObterTipoFonte(fonteID string) mensagens.TipoFonte {
+	if f, existe := t.fontes[fonteID]; existe {
+		return f.TipoFonte
+	}
+	return ""
+}
+
+// ObterFonte devolve as informações de uma fonte, ou false se desconhecida.
+func (t *Topologia) ObterFonte(fonteID string) (FonteTopologia, bool) {
+	f, existe := t.fontes[fonteID]
+	return f, existe
 }
 
 // ParqueCapacidade devolve a capacidade total do parque.
