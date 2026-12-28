@@ -173,7 +173,6 @@ services:
 
   c5-previsao:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c5-previsao } }
     environment:
       <<: *env-comum
