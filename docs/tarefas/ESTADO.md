@@ -5,12 +5,12 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | Tarefa | Estado | Ramo | Atualizado | Notas |
 |---|---|---|---|---|
 | T01 | À ESPERA DA EQUIPA | tarefa/T01-decisoes | 2026-12-17 | `docs/decisoes.md` com D1–D8 em PROPOSTA; ver perguntas para a reunião |
-| T02 | POR FAZER | | | |
-| T03 | POR FAZER | | | |
-| T04 | POR FAZER | | | |
-| T05 | POR FAZER | | | |
-| T06 | POR FAZER | | | |
-| T07 | POR FAZER | | | |
+| T02 | FEITO | tarefa/T02-higiene | 2026-12-28 | Makefile, CI (gofmt, vet, build, testes -race); junto ao ramo da T23 com go.mod resolvido; C1 e C2 formatados com gofmt para a CI passar |
+| T03 | FEITO | tarefa/T03-contratos | 2026-12-28 | `internal/mensagens` em uso por todos os serviços (estado corrigido na revisão de 2026-12-28) |
+| T04 | FEITO | tarefa/T04-biblioteca | 2026-12-28 | config, registo, relogio, kafka, servico, metricas em uso (estado corrigido na revisão de 2026-12-28) |
+| T05 | FEITO | tarefa/T05-esquemas-sql | 2026-12-28 | `sql/operacional` 01–14 e `sql/simulacao` presentes (trazidos pela T16); o ramo T05 não foi junto (estado corrigido na revisão de 2026-12-28) |
+| T06 | FEITO | tarefa/T06-retencao-compose | 2026-12-28 | contido no ramo atual (estado corrigido na revisão de 2026-12-28) |
+| T07 | FEITO | tarefa/T07-dados-referencia | 2026-12-28 | `dados/` (topologia, escala, geofence) e `cenarios/demo.json` (estado corrigido na revisão de 2026-12-28) |
 | T08 | FEITO | tarefa/T08-simulador-eventos | 2026-12-18 | `cmd/simulador` com 33 testes a passar; `--duracao` acrescentado (decisão PROPOSTA); sem push |
 | T09 | FEITO | tarefa/T09-stub-escalas | 2026-12-18 | GET /escalas(.csv), POST /controlo/escalas, `escalas_indisponivel`; secção 6 de contratos.md; sem push |
 | T10 | FEITO | tarefa/T10-zigsim-gps | 2026-12-21 | parser no formato real, GPS-01 (uuid 1234), geofence e histerese; verificado ao vivo (SAIDA e ENTRADA em eventos-validados); falta a equipa confirmar o polígono em dados/geofence.json |
@@ -21,9 +21,9 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T15 | FEITO | tarefa/T15-c1-testes | 2026-12-22 | Tabela 4.5 (8 casos), reordenação, cadeia real com relogio.Falso; topologia de referência carregada; testdata/tabela45/; sem push |
 | T16 | FEITO | tarefa/T16-c9-pedido-resposta | 2026-12-18 | C9 + pedidoresposta + acessobd; integração a passar; 2 réplicas p50 22,7 ms, p95 44,7 ms, p99 52,1 ms (2000 pedidos); sql/ de T05 trazido de 5dfdd1b; sem push |
 | T17 | FEITO | tarefa/T17-c9-operacoes | 2026-12-18 | 24 operações (estado, topologia, leitura) com testes de integração a passar; limpar_projecao testado só na recusa; secção 7 de contratos.md; sem push |
-| T18 | FEITO | tarefa/T18-c2-aplicacao-eventos | 2026-12-22 | Máquina de estados completa (transicoes, aplicador, topologia, 10 testes); estrutura de Kafka/C9 pronta; sem push |
-| T19 | FEITO | tarefa/T19-c2-recuperacao | 2026-12-22 | Modo reconstrução com flag RECONSTRUIR, teste de retoma, script comparar_estado.sh; integração C9 requer detalhe; sem push |
-| T20 | FEITO | tarefa/T20-c2-vigilante-sincronizacao | 2026-12-22 | Vigilante de sincronização, Classificar() com 6 testes, ciclo periódico, configuração LIMIARES_SYNC/PERIODO_VIGILANCIA, publicação de anomalias; métodos na topologia para gerenciar fontes; sem push |
+| T18 | REABERTA | tarefa/T18-c2-aplicacao-eventos | 2026-12-28 | Lógica pura (`Decidir`, 10 testes) feita. FALTA tudo o que liga ao sistema: `Aplicador.Executar` só espera pelo fim do contexto; não carrega a topologia de `configuracao`, não consome `eventos-validados`, não chama `estado.*` no C9; `publicarEstado*`/`publicarAnomalia` só escrevem no log. Sem isto nenhum cenário funciona |
+| T19 | REABERTA | tarefa/T19-c2-recuperacao | 2026-12-28 | Flag RECONSTRUIR e teste de retoma existem, mas assentam no aplicador incompleto da T18; verificar de novo depois da T18 |
+| T20 | REABERTA | tarefa/T20-c2-vigilante-sincronizacao | 2026-12-28 | `Classificar()` e testes feitos. FALTA: ligar o vigilante no `main.go` e ao aplicador (heartbeats), carregar de `estado.obter_sincronizacao`, chamar `estado.atualizar_sincronizacao`, `sync_status` do espaço = pior das fontes, anomalia FONTE_INDISPONIVEL uma vez por episódio, teste com 1 publicação aos 95 s e +1 aos 305 s |
 | T21 | FEITO | tarefa/T21-c3-topologia | 2026-12-18 | carga inicial, comandos topologia.* com regras de conflito, publicação em configuracao; testes com fakes; verificado ao vivo (criar, editar, versão antiga 409, fechar, remover); RNF09 fica para depois de T26; sem push |
 | T22 | FEITO | tarefa/T22-c0-gateway-api | 2026-12-18 | internal/gestor (cliente e servidor, integração a passar), C0 com rotas, SSE, OpenAPI válido (Redocly); projeções provisórias (T24); autenticação em porta até T23; sem push |
 | T23 | FEITO | tarefa/T23-c0-autenticacao | 2026-12-28 | login bcrypt (custo 12, hash fixo para utilizador inexistente), limite 5 falhas/15 min por utilizador e IP, sessões no C9 só com SHA-256 do token, cache 10 s, CSRF X-Requested-With, papel GESTOR nas escritas, auditoria antes/depois de cada comando, utilizador inicial, TLS autoassinado; 17 testes (-race); OpenAPI atualizado (cookie tp_sessao); id da auditoria gerado no C0 (não é o correlacao_id do Kafka); sem push |
@@ -44,3 +44,25 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T38 | POR FAZER | | | |
 | T39 | POR FAZER | | | |
 | T40 | POR FAZER | | | |
+
+## Plano até à apresentação (revisto a 2026-12-28)
+
+Meta: dois cenários funcionais.
+- **Cenário A, físico ↔ virtual.** Um telemóvel com ZIG SIM faz de autocarro. Ao atravessar a geofence, o C1 gera uma ENTRADA e o gémeo atualiza a ocupação no mapa. Com o ZIG SIM desligado, o GPS-01 passa a DESATUALIZADO e depois a INDISPONIVEL. No sentido inverso, o C4 decide e o C8 envia o comando ao painel de sinalização emulado. **Pressupõe que a D2 mantém o C8 (confirmar na reunião da T01).**
+- **Cenário B, conflito no CAIS03.** Os 8 passos da secção 10 do contexto, com o simulador e `cenarios/demo.json`.
+
+Ordem de execução. Dentro de cada fase, as tarefas na mesma linha podem correr em paralelo.
+
+| Fase | Tarefas | Depende de | Resultado |
+|---|---|---|---|
+| 0 | ~~Corrigir este ficheiro, juntar a T02~~ (feito) | — | — |
+| 1 | **T18** (reaberta) · T33 · T30 (lógica pura) | T17, T21; T33 já desbloqueada | o gémeo aplica eventos e publica `estado` |
+| 1 | T19 (reaberta) · T20 (reaberta) · T24 | T18 | recuperação, sincronização, projeções e SSE no C0 |
+| 2 | T25 (login, mapa, alertas, alocações, anomalias primeiro) | T24 | **Marco 1a: cenário A, físico → virtual** |
+| 3 | T26 → T27 | T18, T14, T21 | atribuição de cais, conflito, realocação |
+| 3 | T28 → T29 | T27, D2 | **Marco 1b: cenário A completo (virtual → físico)** |
+| 3 | T30 (integração) · T31 → T32 | T30: T14, T18, T21; T31: T18, T27, T33; T32: T31, T30, T27, T20 | previsão, indicadores, alertas → **Marco 2: cenário B** |
+| 4 | T36 → T37 · T39 | marcos 1b e 2 | testes ponta a ponta, números do RNF01, guião e vídeo de reserva |
+| Depois | T34, T35, T38 · T40 (em paralelo, quando a T01 estiver aceite) | — | — |
+
+Caminho crítico: T18 → T26 → T27 → T31 → T32 → T36 → T39. As tarefas T28 → T29 e T24 → T25 correm ao lado.
