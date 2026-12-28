@@ -13,12 +13,12 @@ import (
 
 // Ordenador ordena eventos por espaço com uma janela de reordenação.
 type Ordenador struct {
-	janela       time.Duration
-	rel          relogio.Relogio
-	buffer       map[string]*filaEventos       // espaço_id → fila ordenada
-	ultimoVisto  map[string]time.Time          // espaço_id → timestamp do último publicado
-	ultimoID     map[string]string             // espaço_id → evento_id do último publicado (desempate)
-	log          *slog.Logger
+	janela      time.Duration
+	rel         relogio.Relogio
+	buffer      map[string]*filaEventos // espaço_id → fila ordenada
+	ultimoVisto map[string]time.Time    // espaço_id → timestamp do último publicado
+	ultimoID    map[string]string       // espaço_id → evento_id do último publicado (desempate)
+	log         *slog.Logger
 }
 
 // filaEventos é um heap de eventos ordenados por (timestamp, evento_id).

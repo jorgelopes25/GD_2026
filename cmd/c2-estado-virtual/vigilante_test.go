@@ -13,9 +13,9 @@ func TestClassificar(t *testing.T) {
 	indisp := 300 * time.Second
 
 	tests := []struct {
-		nome   string
-		agora  time.Time
-		ultimo time.Time
+		nome     string
+		agora    time.Time
+		ultimo   time.Time
 		esperado mensagens.SyncStatus
 	}{
 		{

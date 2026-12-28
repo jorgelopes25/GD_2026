@@ -169,10 +169,10 @@ func cadeiaRealFalsa(t *testing.T, t0 time.Time, produtor PublicadorKafka) (*Cad
 	inv := NovoInventario()
 	for _, espaco := range topo.Espacos {
 		elem := mensagens.ElementoConfiguracao{
-			Tipo:    mensagens.ElementoEspaco,
-			ID:      espaco.EspacoID,
-			Versao:  1,
-			Dados:   funcMarshal(t, espaco),
+			Tipo:   mensagens.ElementoEspaco,
+			ID:     espaco.EspacoID,
+			Versao: 1,
+			Dados:  funcMarshal(t, espaco),
 		}
 		if err := inv.Aplicar(elem); err != nil {
 			t.Fatalf("aplicar espaço %s: %v", espaco.EspacoID, err)
@@ -180,10 +180,10 @@ func cadeiaRealFalsa(t *testing.T, t0 time.Time, produtor PublicadorKafka) (*Cad
 	}
 	for _, fonte := range topo.Fontes {
 		elem := mensagens.ElementoConfiguracao{
-			Tipo:    mensagens.ElementoFonte,
-			ID:      fonte.FonteID,
-			Versao:  1,
-			Dados:   funcMarshal(t, fonte),
+			Tipo:   mensagens.ElementoFonte,
+			ID:     fonte.FonteID,
+			Versao: 1,
+			Dados:  funcMarshal(t, fonte),
 		}
 		if err := inv.Aplicar(elem); err != nil {
 			t.Fatalf("aplicar fonte %s: %v", fonte.FonteID, err)
@@ -228,11 +228,11 @@ func TestTabela45(t *testing.T) {
 	t0 := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 
 	testes := []struct {
-		nome           string
-		ficheiro       string
-		esperaEventos  int
+		nome            string
+		ficheiro        string
+		esperaEventos   int
 		esperaAnomalias int
-		esperaMotivo   *mensagens.MotivoAnomalia // nil se não há anomalia esperada
+		esperaMotivo    *mensagens.MotivoAnomalia // nil se não há anomalia esperada
 	}{
 		{"valido", "01-valido.json", 1, 0, nil},
 		{"campo-em-falta", "02-campo-em-falta.json", 0, 1, ptrMotivo(mensagens.MotivoCampoEmFalta)},
@@ -314,8 +314,8 @@ func TestReordenacao(t *testing.T) {
 
 	// Enviar 3 eventos fora de ordem: t=3, t=1, t=2.
 	eventos := []struct {
-		timestamp  time.Time
-		eventoID   string
+		timestamp time.Time
+		eventoID  string
 	}{
 		{t0.Add(3 * time.Second), "EVT-3"},
 		{t0.Add(1 * time.Second), "EVT-1"},

@@ -8,10 +8,10 @@ import (
 
 // Topologia regista os espaços e suas capacidades, carregada do tópico configuracao.
 type Topologia struct {
-	parqueCapacidade int                                   // capacidade total do parque
-	espacos          map[string]mensagens.TipoEspaco      // espaco_id → tipo
-	capacidades      map[string]int                        // espaco_id → capacidade (ou 0 se não aplicável)
-	fontes           map[string]FonteTopologia             // fonte_id → informações da fonte
+	parqueCapacidade int                             // capacidade total do parque
+	espacos          map[string]mensagens.TipoEspaco // espaco_id → tipo
+	capacidades      map[string]int                  // espaco_id → capacidade (ou 0 se não aplicável)
+	fontes           map[string]FonteTopologia       // fonte_id → informações da fonte
 }
 
 // FonteTopologia armazena informações sobre uma fonte de dados.

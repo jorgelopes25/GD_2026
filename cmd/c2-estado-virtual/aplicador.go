@@ -6,23 +6,23 @@ import (
 	"time"
 
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
-	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
 // Aplicador é o ciclo principal que consome eventos e aplica transições de estado.
 type Aplicador struct {
-	produtor       *kafka.Produtor
-	log            *slog.Logger
-	reg            *metricas.Registo
-	rel            relogio.Relogio
-	topologia      *Topologia
-	cache          *Cache
-	latencia       *metricas.Latencia
-	duplicados     *metricas.Contador
-	naoPublicar    bool
-	eventosLidos   int64
+	produtor     *kafka.Produtor
+	log          *slog.Logger
+	reg          *metricas.Registo
+	rel          relogio.Relogio
+	topologia    *Topologia
+	cache        *Cache
+	latencia     *metricas.Latencia
+	duplicados   *metricas.Contador
+	naoPublicar  bool
+	eventosLidos int64
 }
 
 // NovoAplicador cria um novo aplicador.
@@ -82,8 +82,8 @@ func (a *Aplicador) ProcessarEvento(ctx context.Context, ev mensagens.EventoVali
 	estadoAtual, existe := a.cache.ObterEspaco(ev.EspacoID)
 	if !existe {
 		estadoAtual = EstadoEspaco{
-			ID:             ev.EspacoID,
-			Estado:         mensagens.EspacoDesconhecido,
+			ID:     ev.EspacoID,
+			Estado: mensagens.EspacoDesconhecido,
 		}
 	}
 

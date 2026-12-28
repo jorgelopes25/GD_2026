@@ -7,20 +7,20 @@ import (
 	"strings"
 	"time"
 
-	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
 // Deduplicador descarta eventos repetidos. Regista evento_id com TTL e devolve true se já foi visto.
 type Deduplicador struct {
-	ttl      time.Duration
-	max      int
-	rel      relogio.Relogio
-	reg      *metricas.Registo
-	vistos   map[string]time.Time  // evento_id → expira_em
-	fila     *filaExpiracao        // heap para remover entradas antigas
-	log      *slog.Logger
+	ttl    time.Duration
+	max    int
+	rel    relogio.Relogio
+	reg    *metricas.Registo
+	vistos map[string]time.Time // evento_id → expira_em
+	fila   *filaExpiracao       // heap para remover entradas antigas
+	log    *slog.Logger
 }
 
 // filaExpiracao é um heap de eventos ordenados por expira_em.
@@ -33,7 +33,7 @@ type itemExpiracao struct {
 	expiraEm time.Time
 }
 
-func (f *filaExpiracao) Len() int            { return len(f.items) }
+func (f *filaExpiracao) Len() int           { return len(f.items) }
 func (f *filaExpiracao) Less(i, j int) bool { return f.items[i].expiraEm.Before(f.items[j].expiraEm) }
 func (f *filaExpiracao) Swap(i, j int)      { f.items[i], f.items[j] = f.items[j], f.items[i] }
 func (f *filaExpiracao) Push(x interface{}) { f.items = append(f.items, x.(itemExpiracao)) }

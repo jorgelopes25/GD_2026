@@ -57,10 +57,10 @@ func TestDecidirCaisOcupacao(t *testing.T) {
 	parque := Parque{ID: "PARQUE", Ocupados: 0, Capacidade: 100}
 
 	testes := []struct {
-		nome          string
-		estadoAtual   mensagens.EstadoEspaco
-		esperaEstado  *mensagens.EstadoEspaco
-		esperaMuda    bool
+		nome         string
+		estadoAtual  mensagens.EstadoEspaco
+		esperaEstado *mensagens.EstadoEspaco
+		esperaMuda   bool
 	}{
 		{"LIVRE para OCUPADO", mensagens.EspacoLivre, ptrEstado(mensagens.EspacoOcupado), true},
 		{"DESCONHECIDO para OCUPADO", mensagens.EspacoDesconhecido, ptrEstado(mensagens.EspacoOcupado), true},
@@ -121,8 +121,8 @@ func TestDecidirCaisEntradaSaidaInvalida(t *testing.T) {
 	atual := EstadoAtual{Estado: mensagens.EspacoOcupado}
 
 	testes := []struct {
-		nome  string
-		tipo  mensagens.TipoEvento
+		nome string
+		tipo mensagens.TipoEvento
 	}{
 		{"ENTRADA num CAIS", mensagens.EventoEntrada},
 		{"SAIDA num CAIS", mensagens.EventoSaida},

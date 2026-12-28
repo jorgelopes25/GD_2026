@@ -25,13 +25,13 @@ type produtorEscalasFalso struct {
 }
 
 type publicacaoEscala struct {
-	chave   string
-	escala  *mensagens.Escala
+	chave  string
+	escala *mensagens.Escala
 }
 
 type publicacaoAnomalia struct {
-	chave  string
-	anom   *mensagens.Anomalia
+	chave string
+	anom  *mensagens.Anomalia
 }
 
 func (p *produtorEscalasFalso) Publicar(ctx context.Context, topico, chave, tipo string, payload any, opcoes ...kafka.OpcaoPublicar) (mensagens.Envelope, error) {
@@ -73,11 +73,11 @@ func (p *produtorEscalasFalso) resetar() {
 // criarServico cria um serviço para o teste.
 func criarServico(id, tipo string, chegada, partida time.Time) map[string]interface{} {
 	return map[string]interface{}{
-		"servico_id":        id,
-		"tipo_viatura":      tipo,
-		"comprimento_m":     15.0,
-		"chegada_prevista":  chegada.Format(time.RFC3339),
-		"partida_prevista":  partida.Format(time.RFC3339),
+		"servico_id":       id,
+		"tipo_viatura":     tipo,
+		"comprimento_m":    15.0,
+		"chegada_prevista": chegada.Format(time.RFC3339),
+		"partida_prevista": partida.Format(time.RFC3339),
 	}
 }
 

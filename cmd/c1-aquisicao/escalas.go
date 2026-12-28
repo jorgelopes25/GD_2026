@@ -20,19 +20,19 @@ import (
 
 // ConsultorEscalas consulta periodicamente o Sistema de Escalas Horárias e publica alterações.
 type ConsultorEscalas struct {
-	url              string
-	periodo          time.Duration
-	janela           time.Duration
-	timeout          time.Duration
-	rel              relogio.Relogio
-	produtor         PublicadorKafka
-	log              *slog.Logger
-	reg              *metricas.Registo
-	hashes           map[string]string         // servico_id → hash dos campos
-	ultimasEscalas   map[string]*mensagens.Escala
-	ultimaFalha      bool
-	publicadas       *metricas.Contador
-	falhas           *metricas.Contador
+	url            string
+	periodo        time.Duration
+	janela         time.Duration
+	timeout        time.Duration
+	rel            relogio.Relogio
+	produtor       PublicadorKafka
+	log            *slog.Logger
+	reg            *metricas.Registo
+	hashes         map[string]string // servico_id → hash dos campos
+	ultimasEscalas map[string]*mensagens.Escala
+	ultimaFalha    bool
+	publicadas     *metricas.Contador
+	falhas         *metricas.Contador
 }
 
 // NovoConsultorEscalas cria um novo consultor de escalas.

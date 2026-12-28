@@ -15,8 +15,8 @@ type EstadoAtual struct {
 
 // Parque é o estado do parque (ocupação e capacidade).
 type Parque struct {
-	ID        string
-	Ocupados  int
+	ID         string
+	Ocupados   int
 	Capacidade int
 }
 
@@ -24,7 +24,7 @@ type Parque struct {
 type Decisao struct {
 	Aplicado    bool
 	EstadoNovo  *mensagens.EstadoEspaco // nil se não muda
-	DeltaParque int                      // -1, 0 ou +1
+	DeltaParque int                     // -1, 0 ou +1
 	Anomalia    *mensagens.MotivoAnomalia
 	Detalhe     string
 }
@@ -35,9 +35,9 @@ func Decidir(tipoEspaco mensagens.TipoEspaco, atual EstadoAtual, parque Parque, 
 	if atual.UltimoEventoEm != nil && ev.Timestamp.Before(*atual.UltimoEventoEm) {
 		motivo := mensagens.MotivoForaDeSequencia
 		return Decisao{
-			Aplicado:   false,
-			Anomalia:   &motivo,
-			Detalhe:    "evento com timestamp anterior ao último evento registado",
+			Aplicado: false,
+			Anomalia: &motivo,
+			Detalhe:  "evento com timestamp anterior ao último evento registado",
 		}
 	}
 
@@ -53,9 +53,9 @@ func Decidir(tipoEspaco mensagens.TipoEspaco, atual EstadoAtual, parque Parque, 
 		// Regra 4: Espaço desconhecido.
 		motivo := mensagens.MotivoTransicaoInvalida
 		return Decisao{
-			Aplicado:   false,
-			Anomalia:   &motivo,
-			Detalhe:    "espaço com tipo desconhecido na topologia",
+			Aplicado: false,
+			Anomalia: &motivo,
+			Detalhe:  "espaço com tipo desconhecido na topologia",
 		}
 	}
 }
@@ -103,17 +103,17 @@ func decidirCaisOuLugar(atual EstadoAtual, ev mensagens.EventoValidado) Decisao 
 		// Entrada/Saída num cais são inválidas.
 		motivo := mensagens.MotivoTransicaoInvalida
 		return Decisao{
-			Aplicado:   false,
-			Anomalia:   &motivo,
-			Detalhe:    "ENTRADA/SAIDA não permitida num CAIS/LUGAR",
+			Aplicado: false,
+			Anomalia: &motivo,
+			Detalhe:  "ENTRADA/SAIDA não permitida num CAIS/LUGAR",
 		}
 	}
 
 	motivo := mensagens.MotivoTransicaoInvalida
 	return Decisao{
-		Aplicado:   false,
-		Anomalia:   &motivo,
-		Detalhe:    "transição desconhecida para CAIS/LUGAR",
+		Aplicado: false,
+		Anomalia: &motivo,
+		Detalhe:  "transição desconhecida para CAIS/LUGAR",
 	}
 }
 
@@ -124,9 +124,9 @@ func decidirAcesso(atual EstadoAtual, parque Parque, ev mensagens.EventoValidado
 		if parque.Ocupados+1 > parque.Capacidade {
 			motivo := mensagens.MotivoCapacidadeExcedida
 			return Decisao{
-				Aplicado:   false,
-				Anomalia:   &motivo,
-				Detalhe:    "capacidade do parque excedida",
+				Aplicado: false,
+				Anomalia: &motivo,
+				Detalhe:  "capacidade do parque excedida",
 			}
 		}
 		return Decisao{
@@ -140,9 +140,9 @@ func decidirAcesso(atual EstadoAtual, parque Parque, ev mensagens.EventoValidado
 		if parque.Ocupados == 0 {
 			motivo := mensagens.MotivoTransicaoInvalida
 			return Decisao{
-				Aplicado:   false,
-				Anomalia:   &motivo,
-				Detalhe:    "saída sem entrada (parque vazio)",
+				Aplicado: false,
+				Anomalia: &motivo,
+				Detalhe:  "saída sem entrada (parque vazio)",
 			}
 		}
 		return Decisao{
@@ -156,16 +156,16 @@ func decidirAcesso(atual EstadoAtual, parque Parque, ev mensagens.EventoValidado
 		// Ocupação/Libertação num acesso são inválidas.
 		motivo := mensagens.MotivoTransicaoInvalida
 		return Decisao{
-			Aplicado:   false,
-			Anomalia:   &motivo,
-			Detalhe:    "OCUPACAO/LIBERTACAO não permitida num ACESSO",
+			Aplicado: false,
+			Anomalia: &motivo,
+			Detalhe:  "OCUPACAO/LIBERTACAO não permitida num ACESSO",
 		}
 	}
 
 	motivo := mensagens.MotivoTransicaoInvalida
 	return Decisao{
-		Aplicado:   false,
-		Anomalia:   &motivo,
-		Detalhe:    "transição desconhecida para ACESSO",
+		Aplicado: false,
+		Anomalia: &motivo,
+		Detalhe:  "transição desconhecida para ACESSO",
 	}
 }

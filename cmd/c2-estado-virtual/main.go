@@ -28,11 +28,11 @@ func correr(ctx context.Context, b *servico.Base) error {
 	// 5. Tratamento de duplicados e conflitos (versão otimista)
 
 	kcfg := kafka.Config{
-		Brokers:  b.Cfg.KafkaBrokers,
-		Origem:   b.Cfg.Servico,
+		Brokers:   b.Cfg.KafkaBrokers,
+		Origem:    b.Cfg.Servico,
 		Instancia: b.Cfg.Instancia,
-		Log:      b.Log,
-		Relogio:  b.Relogio,
+		Log:       b.Log,
+		Relogio:   b.Relogio,
 	}
 
 	// Criar produtor (para publicar estado e anomalias).

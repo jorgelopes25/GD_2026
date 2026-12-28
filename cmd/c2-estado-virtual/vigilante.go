@@ -10,8 +10,8 @@ import (
 	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
 	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
-	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
@@ -23,15 +23,15 @@ type LimiarFonte struct {
 
 // Vigilante monitora a sincronização das fontes de dados.
 type Vigilante struct {
-	produtor       *kafka.Produtor
-	log            *slog.Logger
-	reg            *metricas.Registo
-	rel            relogio.Relogio
-	topologia      *Topologia
-	cache          *Cache
+	produtor  *kafka.Produtor
+	log       *slog.Logger
+	reg       *metricas.Registo
+	rel       relogio.Relogio
+	topologia *Topologia
+	cache     *Cache
 
-	mu              sync.Mutex
-	ultimoEvento    map[string]time.Time
+	mu               sync.Mutex
+	ultimoEvento     map[string]time.Time
 	ultimoSyncStatus map[string]mensagens.SyncStatus
 
 	limiares        map[string]LimiarFonte
@@ -42,16 +42,16 @@ type Vigilante struct {
 // NovoVigilante cria um novo vigilante de sincronização.
 func NovoVigilante(produtor *kafka.Produtor, log *slog.Logger, reg *metricas.Registo, rel relogio.Relogio, topologia *Topologia, cache *Cache) *Vigilante {
 	return &Vigilante{
-		produtor:          produtor,
-		log:               log,
-		reg:               reg,
-		rel:               rel,
-		topologia:         topologia,
-		cache:             cache,
-		ultimoEvento:      make(map[string]time.Time),
+		produtor:         produtor,
+		log:              log,
+		reg:              reg,
+		rel:              rel,
+		topologia:        topologia,
+		cache:            cache,
+		ultimoEvento:     make(map[string]time.Time),
 		ultimoSyncStatus: make(map[string]mensagens.SyncStatus),
-		limiares:          parseConfigLimiares(),
-		periodoBuscador:   config.Duracao("PERIODO_VIGILANCIA", 10*time.Second),
+		limiares:         parseConfigLimiares(),
+		periodoBuscador:  config.Duracao("PERIODO_VIGILANCIA", 10*time.Second),
 	}
 }
 
