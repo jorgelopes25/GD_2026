@@ -94,7 +94,7 @@ func TestEscalasPublicaTudoNaPrimeiraConsulta(t *testing.T) {
 	}
 
 	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(servicos)
+		json.NewEncoder(w).Encode(respostaEscalas(servicos))
 	}))
 	defer servidor.Close()
 
@@ -117,12 +117,17 @@ func TestEscalasSemAlteracoesNaoPublica(t *testing.T) {
 	prod := &produtorEscalasFalso{}
 
 	t0 := time.Unix(0, 0)
+	// Com os campos opcionais preenchidos: o hash tem de usar os valores, não os endereços dos ponteiros.
+	comOpcionais := criarServico("SVC002", "URBANO", t0.Add(1*time.Hour), t0.Add(2*time.Hour))
+	comOpcionais["viatura_id"] = "V-SVC002"
+	comOpcionais["espaco_preferido"] = "CAIS03"
 	servicos := []map[string]interface{}{
 		criarServico("SVC001", "URBANO", t0.Add(1*time.Hour), t0.Add(2*time.Hour)),
+		comOpcionais,
 	}
 
 	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(servicos)
+		json.NewEncoder(w).Encode(respostaEscalas(servicos))
 	}))
 	defer servidor.Close()
 
@@ -130,8 +135,8 @@ func TestEscalasSemAlteracoesNaoPublica(t *testing.T) {
 
 	// Primeira consulta.
 	cons.consultar(context.Background())
-	if len(prod.listaEscalas()) != 1 {
-		t.Fatal("primeira consulta deveria publicar 1 escala")
+	if len(prod.listaEscalas()) != 2 {
+		t.Fatal("primeira consulta deveria publicar 2 escalas")
 	}
 
 	// Segunda consulta (sem alterações).
@@ -157,14 +162,14 @@ func TestEscalasAlteracaoPublicaApenasAlterado(t *testing.T) {
 	contador := 0
 	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if contador == 0 {
-			json.NewEncoder(w).Encode(servicos1)
+			json.NewEncoder(w).Encode(respostaEscalas(servicos1))
 		} else {
 			// Segunda consulta: alterar SVC002.
 			servicos2 := []map[string]interface{}{
 				criarServico("SVC001", "URBANO", t0.Add(1*time.Hour), t0.Add(2*time.Hour)),
 				criarServico("SVC002", "URBANO", t0.Add(3*time.Hour), t0.Add(5*time.Hour)), // partida alterada
 			}
-			json.NewEncoder(w).Encode(servicos2)
+			json.NewEncoder(w).Encode(respostaEscalas(servicos2))
 		}
 		contador++
 	}))
@@ -202,7 +207,7 @@ func TestEscalas503PublicaAnomaliaUmaVez(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		} else {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode([]map[string]interface{}{})
+			json.NewEncoder(w).Encode(respostaEscalas([]map[string]interface{}{}))
 		}
 		contador++
 	}))
@@ -259,14 +264,14 @@ func TestEscalasRecuperacaoRepublicaTudo(t *testing.T) {
 		if contador == 0 {
 			// Primeira consulta: sucesso.
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(servicos)
+			json.NewEncoder(w).Encode(respostaEscalas(servicos))
 		} else if contador < 3 {
 			// Falhas.
 			w.WriteHeader(http.StatusServiceUnavailable)
 		} else {
 			// Recuperação.
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(servicos)
+			json.NewEncoder(w).Encode(respostaEscalas(servicos))
 		}
 		contador++
 	}))
@@ -315,7 +320,7 @@ func TestEscalasInvalidaPublicaAnomalia(t *testing.T) {
 
 	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(servicos)
+		json.NewEncoder(w).Encode(respostaEscalas(servicos))
 	}))
 	defer servidor.Close()
 
@@ -333,5 +338,25 @@ func TestEscalasInvalidaPublicaAnomalia(t *testing.T) {
 	escalas := prod.listaEscalas()
 	if len(escalas) != 0 {
 		t.Fatalf("serviço inválido não deveria publicar escala, publicou %d", len(escalas))
+	}
+}
+
+// respostaEscalas embrulha os serviços no corpo do contrato de GET /escalas.
+func respostaEscalas(servicos []map[string]interface{}) map[string]interface{} {
+	return map[string]interface{}{"gerado_em": "2026-12-18T08:00:00.000Z", "servicos": servicos}
+}
+
+func TestLerRespostaEscalasSegueOContrato(t *testing.T) {
+	s, err := lerRespostaEscalas([]byte(`{"gerado_em":"2026-12-18T08:00:00.000Z","servicos":[{"servico_id":"S1"}]}`))
+	if err != nil || len(s) != 1 || s[0]["servico_id"] != "S1" {
+		t.Fatalf("%v %v", s, err)
+	}
+	if s, err := lerRespostaEscalas([]byte(`{"gerado_em":"2026-12-18T08:00:00.000Z","servicos":[]}`)); err != nil || len(s) != 0 {
+		t.Fatalf("lista vazia: %v %v", s, err)
+	}
+	for _, mau := range []string{`[{"servico_id":"S1"}]`, `{"gerado_em":"x"}`, `{`, `null`} {
+		if _, err := lerRespostaEscalas([]byte(mau)); err == nil {
+			t.Errorf("%s devia ser recusado", mau)
+		}
 	}
 }

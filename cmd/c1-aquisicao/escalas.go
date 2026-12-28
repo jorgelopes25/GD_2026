@@ -118,8 +118,9 @@ func (c *ConsultorEscalas) consultar(ctx context.Context) {
 		return
 	}
 
-	var servicos []map[string]interface{}
-	if err := json.Unmarshal(corpo, &servicos); err != nil {
+	servicos, err := lerRespostaEscalas(corpo)
+	if err != nil {
+		c.log.Warn("resposta do Sistema de Escalas fora do contrato", "erro", err)
 		c.registarFalha()
 		return
 	}
@@ -206,14 +207,15 @@ func (c *ConsultorEscalas) lerEscala(src map[string]interface{}, dst *mensagens.
 // hashEscala calcula um hash dos campos de uma Escala (excepto RecebidaEm).
 func (c *ConsultorEscalas) hashEscala(e *mensagens.Escala) string {
 	h := sha256.New()
-	fmt.Fprintf(h, "%s|%v|%s|%.2f|%v|%d|%d",
+	// Os campos opcionais são ponteiros: entra o valor (ou "-"), nunca o endereço, que muda a cada leitura.
+	fmt.Fprintf(h, "%s|%s|%s|%.2f|%s|%d|%d",
 		e.ServicoID,
-		e.ViaturaID,
+		textoOuTraco(e.ViaturaID),
 		e.TipoViatura,
 		e.ComprimentoM,
-		e.EspacoPreferido,
-		e.ChegadaPrevista.Unix(),
-		e.PartidaPrevista.Unix(),
+		textoOuTraco(e.EspacoPreferido),
+		e.ChegadaPrevista.UnixMilli(),
+		e.PartidaPrevista.UnixMilli(),
 	)
 	return fmt.Sprintf("%x", h.Sum(nil))
 }
@@ -269,4 +271,26 @@ func (c *ConsultorEscalas) registarFalha() {
 			c.log.Error("anomalia FONTE_INDISPONIVEL não publicada", "erro", err)
 		}
 	}
+}
+
+// lerRespostaEscalas lê o corpo de GET /escalas (docs/contratos.md, secção 6):
+// {"gerado_em": "...", "servicos": [ ... ]}. Sem o campo servicos, a resposta não cumpre o contrato.
+func lerRespostaEscalas(corpo []byte) ([]map[string]interface{}, error) {
+	var r struct {
+		Servicos *[]map[string]interface{} `json:"servicos"`
+	}
+	if err := json.Unmarshal(corpo, &r); err != nil {
+		return nil, fmt.Errorf("esperado um objeto {gerado_em, servicos}: %w", err)
+	}
+	if r.Servicos == nil {
+		return nil, fmt.Errorf("falta o campo servicos")
+	}
+	return *r.Servicos, nil
+}
+
+func textoOuTraco(s *string) string {
+	if s == nil {
+		return "-"
+	}
+	return *s
 }
