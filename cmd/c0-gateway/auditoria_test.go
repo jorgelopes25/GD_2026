@@ -1,65 +1,54 @@
 package main
 
 import (
-	"context"
-	"log/slog"
+	"net/http"
+	"strings"
 	"testing"
+
+	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
 
-func TestGestorAuditoria(t *testing.T) {
-	log := slog.Default()
-	comandos := &ComandosFalso{}
-	ga := NovoGestorAuditoria(comandos, log)
-
-	ctx := context.Background()
-	correlacaoID := "corr-123"
-	utilizador := "gestor"
-	comando := "topologia.gravar"
-	params := map[string]any{"tipo": "CAIS", "id": "CAIS01"}
-
-	err := ga.RegistarComando(ctx, correlacaoID, utilizador, comando, params)
-	if err != nil {
-		t.Fatalf("RegistarComando: %v", err)
+func TestAuditoriaRegistaUtilizadorEConclui(t *testing.T) {
+	a := novoAmbiente(t)
+	c := a.sessao(t, "gestor")
+	if w := a.pedido(http.MethodPost, "/api/topologia/espaco", `{"espaco_id":"CAIS01"}`, c, true); w.Code != http.StatusCreated {
+		t.Fatalf("escrita = %d %s", w.Code, w.Body.String())
 	}
-
-	err = ga.ConcluirComando(ctx, correlacaoID, true, map[string]any{"sucesso": true})
-	if err != nil {
-		t.Fatalf("ConcluirComando: %v", err)
+	if len(a.bd.auditoria) != 1 || len(a.bd.concluidas) != 1 {
+		t.Fatalf("auditoria: %d registos, %d concluídos; esperado 1 e 1", len(a.bd.auditoria), len(a.bd.concluidas))
+	}
+	reg, fim := a.bd.auditoria[0], a.bd.concluidas[0]
+	if reg.Utilizador != "gestor" || reg.Comando != a.cmds.ultima(t).comando || reg.CorrelacaoID == "" {
+		t.Errorf("registo inesperado: %+v", reg)
+	}
+	if fim.CorrelacaoID != reg.CorrelacaoID || !fim.Sucesso {
+		t.Errorf("conclusão inesperada: %+v", fim)
 	}
 }
 
-func TestRemoverSenhas(t *testing.T) {
-	params := map[string]any{
+func TestAuditoriaRegistaFalhaDoServico(t *testing.T) {
+	a := novoAmbiente(t)
+	a.cmds.resposta = mensagens.RespostaGestor{Sucesso: false, Codigo: mensagens.CodigoConflito, Erro: "versão antiga"}
+	c := a.sessao(t, "gestor")
+	a.pedido(http.MethodPost, "/api/topologia/espaco", `{"espaco_id":"CAIS01"}`, c, true)
+	if len(a.bd.concluidas) != 1 || a.bd.concluidas[0].Sucesso || a.bd.concluidas[0].Erro != "versão antiga" {
+		t.Fatalf("conclusão inesperada: %+v", a.bd.concluidas)
+	}
+}
+
+func TestAuditoriaTapaSegredos(t *testing.T) {
+	bruto := string(semSegredos(map[string]any{
 		"utilizador":    "gestor",
-		"palavra_passe": "secreto",
-		"outros":        "dados",
+		"palavra_passe": "segredo-1",
+		"dentro":        []any{map[string]any{"token": "segredo-2", "nome": "CAIS01"}},
+	}))
+	if strings.Contains(bruto, "segredo-1") || strings.Contains(bruto, "segredo-2") {
+		t.Fatalf("segredos na auditoria: %s", bruto)
 	}
-
-	resultado := RemoverSenhas(params).(map[string]any)
-
-	if resultado["palavra_passe"] != "***" {
-		t.Errorf("RemoverSenhas: esperado '***', obtive '%v'", resultado["palavra_passe"])
+	if !strings.Contains(bruto, "CAIS01") || !strings.Contains(bruto, "gestor") {
+		t.Fatalf("dados normais perdidos: %s", bruto)
 	}
-
-	if resultado["utilizador"] != "gestor" {
-		t.Errorf("RemoverSenhas: esperado 'gestor', obtive '%v'", resultado["utilizador"])
-	}
-}
-
-func TestRemoverSenhasComOutrosNomes(t *testing.T) {
-	params := map[string]any{
-		"utilizador": "gestor",
-		"senha":      "secreto1",
-		"senha_hash": "secreto2",
-	}
-
-	resultado := RemoverSenhas(params).(map[string]any)
-
-	if resultado["senha"] != "***" {
-		t.Error("RemoverSenhas: não removeu 'senha'")
-	}
-
-	if resultado["senha_hash"] != "***" {
-		t.Error("RemoverSenhas: não removeu 'senha_hash'")
+	if string(semSegredos(nil)) != "{}" {
+		t.Fatal("parâmetros nulos devem dar {}")
 	}
 }

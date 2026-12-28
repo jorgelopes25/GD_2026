@@ -5,87 +5,87 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
+	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
-// GestorAuditoria registra ações de utilizadores.
-type GestorAuditoria struct {
-	comandos Comandos
-	log      *slog.Logger
+// comandosAuditados regista cada comando antes de o enviar e conclui o registo com a resposta.
+// Sem registo de auditoria, o comando não é enviado.
+type comandosAuditados struct {
+	proximo Comandos
+	bd      AcessoDados
+	rel     relogio.Relogio
+	log     *slog.Logger
 }
 
-// NovoGestorAuditoria cria um novo gestor de auditoria.
-func NovoGestorAuditoria(comandos Comandos, log *slog.Logger) *GestorAuditoria {
-	return &GestorAuditoria{
-		comandos: comandos,
-		log:      log,
+func (c *comandosAuditados) Enviar(ctx context.Context, comando, utilizador string, params any) (mensagens.RespostaGestor, error) {
+	// Identificador próprio da auditoria: o correlacao_id do Kafka só é gerado dentro do pedidoresposta.
+	auditoriaID := mensagens.NovoID(c.rel.Agora())
+	if err := c.bd.Executar(ctx, "leitura.registar_auditoria", auditoriaID, acessobd.RegistarAuditoriaParams{
+		CorrelacaoID: auditoriaID, Utilizador: utilizador, Comando: comando, Parametros: semSegredos(params),
+	}, nil); err != nil {
+		return mensagens.RespostaGestor{}, fmt.Errorf("registar auditoria: %w", err)
 	}
-}
 
-// RegistarComando registra um comando antes de ser executado.
-func (ga *GestorAuditoria) RegistarComando(ctx context.Context, correlacaoID, utilizador, comando string, params any) error {
-	paramBytes, err := json.Marshal(params)
+	resp, err := c.proximo.Enviar(ctx, comando, utilizador, params)
+
+	fim := acessobd.ConcluirAuditoriaParams{CorrelacaoID: auditoriaID, Sucesso: err == nil && resp.Sucesso}
 	if err != nil {
-		return fmt.Errorf("serializar parâmetros: %w", err)
+		fim.Erro = err.Error()
+	} else if !resp.Sucesso {
+		fim.Erro = resp.Erro
 	}
-
-	auditParams := acessobd.RegistarAuditoriaParams{
-		CorrelacaoID: correlacaoID,
-		Utilizador:   utilizador,
-		Comando:      comando,
-		Parametros:   paramBytes,
+	// Mesmo que o pedido HTTP tenha expirado, o registo fica concluído.
+	if errC := c.bd.Executar(context.WithoutCancel(ctx), "leitura.concluir_auditoria", auditoriaID, fim, nil); errC != nil {
+		c.log.Warn("auditoria por concluir", "correlacao_id", auditoriaID, "comando", comando, "erro", errC)
 	}
-
-	_, err = ga.comandos.Enviar(ctx, "leitura.registar_auditoria", "", auditParams)
-	if err != nil {
-		ga.log.Error("registar auditoria falhou", "erro", err, "comando", comando)
-		return nil
-	}
-
-	return nil
+	return resp, err
 }
 
-// ConcluirComando completa o registro de um comando após execução.
-func (ga *GestorAuditoria) ConcluirComando(ctx context.Context, correlacaoID string, sucesso bool, resultado any) error {
-	var resultadoJSON json.RawMessage
-	if resultado != nil {
-		b, err := json.Marshal(resultado)
-		if err != nil {
-			return fmt.Errorf("serializar resultado: %w", err)
+// semSegredos serializa os parâmetros com os campos sensíveis tapados, a qualquer profundidade.
+func semSegredos(params any) json.RawMessage {
+	b, err := json.Marshal(params)
+	if err != nil || params == nil {
+		return json.RawMessage(`{}`)
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return json.RawMessage(`{}`)
+	}
+	limpo, err := json.Marshal(tapar(v))
+	if err != nil {
+		return json.RawMessage(`{}`)
+	}
+	return limpo
+}
+
+func tapar(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if campoSensivel(k) {
+				x[k] = "***"
+			} else {
+				x[k] = tapar(val)
+			}
 		}
-		resultadoJSON = b
-	}
-
-	params := map[string]any{
-		"correlacao_id": correlacaoID,
-		"sucesso":       sucesso,
-		"resultado":     resultadoJSON,
-	}
-
-	_, err := ga.comandos.Enviar(ctx, "leitura.concluir_auditoria", "", params)
-	if err != nil {
-		ga.log.Error("concluir auditoria falhou", "erro", err, "correlacao_id", correlacaoID)
-		return nil
-	}
-
-	return nil
-}
-
-// RemoverSenhas remove palavras-passe dos parâmetros para não as registar em auditoria.
-func RemoverSenhas(params any) any {
-	mapa, ok := params.(map[string]any)
-	if !ok {
-		return params
-	}
-
-	copia := make(map[string]any)
-	for k, v := range mapa {
-		if k == "palavra_passe" || k == "senha" || k == "senha_hash" {
-			copia[k] = "***"
-		} else {
-			copia[k] = v
+	case []any:
+		for i := range x {
+			x[i] = tapar(x[i])
 		}
 	}
-	return copia
+	return v
+}
+
+func campoSensivel(chave string) bool {
+	k := strings.ToLower(chave)
+	for _, p := range []string{"palavra_passe", "password", "senha", "segredo", "token", "hash"} {
+		if strings.Contains(k, p) {
+			return true
+		}
+	}
+	return false
 }

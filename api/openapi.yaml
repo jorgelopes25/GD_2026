@@ -5,7 +5,8 @@ info:
   description: |
     API REST do C0 Gateway. Dados fictícios (protótipo do Pentágono TwinPark).
     As escritas enviam comandos aos serviços pelo Kafka e esperam pela resposta até TIMEOUT_COMANDO.
-    A autenticação chega com a T23: até lá, as rotas protegidas respondem 503 (AUTENTICACAO_PENDENTE).
+    Autenticação (T23): as rotas protegidas exigem o cookie tp_sessao (401 NAO_AUTENTICADO sem ele).
+    Escritas (POST/PUT/DELETE) exigem o papel GESTOR e o cabeçalho X-Requested-With: twinpark (senão 403).
 servers:
   - url: http://localhost:8080
 security:
@@ -15,9 +16,15 @@ components:
     sessao:
       type: apiKey
       in: cookie
-      name: twinpark_sessao
-      description: Sessão do Gestor (T23). Até à T23, as rotas protegidas respondem 503.
+      name: tp_sessao
+      description: Sessão do Gestor, criada por POST /api/sessao. Expira após 15 min sem pedidos.
   schemas:
+    Eu:
+      type: object
+      required: [utilizador, papel]
+      properties:
+        utilizador: {type: string}
+        papel: {type: string, enum: [GESTOR, CONSULTA]}
     Erro:
       type: object
       required: [erro]
@@ -28,7 +35,7 @@ components:
           properties:
             codigo:
               type: string
-              enum: [INVALIDO, PROIBIDO, NAO_ENCONTRADO, CONFLITO, DUPLICADO, ERRO_INTERNO, TIMEOUT, AUTENTICACAO_PENDENTE]
+              enum: [INVALIDO, PROIBIDO, NAO_ENCONTRADO, CONFLITO, DUPLICADO, ERRO_INTERNO, TIMEOUT, NAO_AUTENTICADO, DEMASIADAS_TENTATIVAS, AUTENTICACAO_DESLIGADA]
             mensagem:
               type: string
     ElementoTopologia:
@@ -87,6 +94,40 @@ paths:
       responses:
         '200':
           description: Pronto
+  /api/sessao:
+    post:
+      operationId: post_api_sessao
+      security: []
+      summary: Iniciar sessão (devolve o cookie tp_sessao)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [utilizador, palavra_passe]
+              properties:
+                utilizador: {type: string}
+                palavra_passe: {type: string, format: password}
+      responses:
+        '200': {description: Sessão iniciada, content: {application/json: {schema: {$ref: '#/components/schemas/Eu'}}}}
+        '400': {$ref: '#/components/responses/Erro'}
+        '401': {$ref: '#/components/responses/Erro'}
+        '429': {$ref: '#/components/responses/Erro'}
+    delete:
+      operationId: delete_api_sessao
+      summary: Terminar sessão (exige X-Requested-With)
+      responses:
+        '204': {description: Sessão terminada e cookie apagado}
+        '401': {$ref: '#/components/responses/Erro'}
+        '403': {$ref: '#/components/responses/Erro'}
+  /api/eu:
+    get:
+      operationId: get_api_eu
+      summary: Utilizador e papel da sessão atual
+      responses:
+        '200': {description: Utilizador atual, content: {application/json: {schema: {$ref: '#/components/schemas/Eu'}}}}
+        '401': {$ref: '#/components/responses/Erro'}
   /api/estado:
     get:
       operationId: get_api_estado

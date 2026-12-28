@@ -2,188 +2,159 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"log/slog"
-	"net/http"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/grupo4/pentagono-twinpark/internal/config"
+	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
+	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
-// GestorAutenticacao gerencia login e controle de tentativas.
-type GestorAutenticacao struct {
-	comandos            Comandos
-	log                 *slog.Logger
-	tentativasLimite    int
-	janelaTentativas    time.Duration
-	tentativas          map[string][]time.Time
-	hashPadraoSenha     string
+// AcessoDados é o que o C0 precisa do C9. O acessobd.Cliente cumpre-o; os testes usam um falso.
+type AcessoDados interface {
+	Executar(ctx context.Context, operacao, chaveOrdenacao string, params, resultado any) error
 }
 
-// NovoGestorAutenticacao cria um novo gerenciador de autenticação.
-func NovoGestorAutenticacao(comandos Comandos, log *slog.Logger) *GestorAutenticacao {
-	hashPadrao, _ := bcrypt.GenerateFromPassword([]byte("invalido"), bcrypt.DefaultCost)
-	return &GestorAutenticacao{
-		comandos:            comandos,
-		log:                 log,
-		tentativasLimite:    5,
-		janelaTentativas:    15 * time.Minute,
-		tentativas:          make(map[string][]time.Time),
-		hashPadraoSenha:     string(hashPadrao),
+const (
+	papelGestor   = "GESTOR"
+	papelConsulta = "CONSULTA"
+	custoBcrypt   = 12
+	maxFalhas     = 5
+	janelaFalhas  = 15 * time.Minute
+)
+
+var (
+	errCredenciais          = errors.New("credenciais inválidas")
+	errDemasiadasTentativas = errors.New("demasiadas tentativas falhadas")
+)
+
+// CriarUtilizadorInicial cria o primeiro GESTOR quando a tabela de utilizadores está vazia.
+// Recusa uma palavra-passe vazia ou a do .env.example, mesmo que já existam utilizadores.
+func CriarUtilizadorInicial(ctx context.Context, bd AcessoDados, utilizador, palavraPasse string, custo int) (bool, error) {
+	if palavraPasse == "" || palavraPasse == "mudar-isto" {
+		return false, errors.New("GESTOR_PALAVRA_PASSE vazia ou igual a 'mudar-isto': define uma palavra-passe no .env antes de arrancar o C0")
 	}
+	if utilizador == "" {
+		return false, errors.New("GESTOR_UTILIZADOR vazio")
+	}
+	var contagem acessobd.ContagemResultado
+	if err := bd.Executar(ctx, "leitura.contar_utilizadores", "", struct{}{}, &contagem); err != nil {
+		return false, fmt.Errorf("contar utilizadores: %w", err)
+	}
+	if contagem.N > 0 {
+		return false, nil
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(palavraPasse), custo)
+	if err != nil {
+		return false, fmt.Errorf("calcular hash da palavra-passe: %w", err)
+	}
+	if err := bd.Executar(ctx, "leitura.criar_utilizador", utilizador, acessobd.CriarUtilizadorParams{
+		Utilizador: utilizador, Hash: string(hash), Papel: papelGestor,
+	}, nil); err != nil {
+		return false, fmt.Errorf("criar utilizador %s: %w", utilizador, err)
+	}
+	return true, nil
 }
 
-// CorpoLogin é o corpo do pedido POST /api/sessao.
-type CorpoLogin struct {
-	Utilizador    string `json:"utilizador"`
-	PalavraChave  string `json:"palavra_passe"`
+// Autenticador valida credenciais e abre sessões, com limite de tentativas falhadas.
+type Autenticador struct {
+	bd      AcessoDados
+	sessoes *Sessoes
+	rel     relogio.Relogio
+	limite  *limitador
+	// hashFalso é comparado quando o utilizador não existe, para que a resposta demore o mesmo.
+	hashFalso []byte
 }
 
-// RespostaLogin é a resposta do login bem-sucedido.
-type RespostaLogin struct {
-	Utilizador string `json:"utilizador"`
-	Papel      string `json:"papel"`
+// NovoAutenticador prepara o autenticador. custo é o custo do bcrypt (12 em produção).
+func NovoAutenticador(bd AcessoDados, sessoes *Sessoes, rel relogio.Relogio, custo int) (*Autenticador, error) {
+	hashFalso, err := bcrypt.GenerateFromPassword([]byte("utilizador-inexistente"), custo)
+	if err != nil {
+		return nil, fmt.Errorf("calcular hash fixo: %w", err)
+	}
+	return &Autenticador{
+		bd: bd, sessoes: sessoes, rel: rel, hashFalso: hashFalso,
+		limite: &limitador{falhas: map[string][]time.Time{}, max: maxFalhas, janela: janelaFalhas},
+	}, nil
 }
 
-// VerificarTentativas verifica se o utilizador ou IP excedeu o limite de tentativas.
-func (ga *GestorAutenticacao) VerificarTentativas(ctx context.Context, chave string, agora time.Time) error {
-	tentativas := ga.tentativas[chave]
-	var recentes []time.Time
+// Entrar valida as credenciais e cria uma sessão. Devolve o token em claro, que só vai para o cookie.
+func (a *Autenticador) Entrar(ctx context.Context, utilizador, palavraPasse, ip string) (string, acessobd.Utilizador, error) {
+	agora := a.rel.Agora()
+	chaveUtilizador, chaveIP := "u:"+utilizador, "ip:"+ip
+	if a.limite.bloqueado(chaveUtilizador, agora) || a.limite.bloqueado(chaveIP, agora) {
+		return "", acessobd.Utilizador{}, errDemasiadasTentativas
+	}
 
-	for _, t := range tentativas {
-		if agora.Sub(t) < ga.janelaTentativas {
-			recentes = append(recentes, t)
+	var u acessobd.Utilizador
+	err := a.bd.Executar(ctx, "leitura.obter_utilizador", utilizador, acessobd.UtilizadorParams{Utilizador: utilizador}, &u)
+	switch {
+	case errors.Is(err, acessobd.ErrNaoEncontrado):
+		bcrypt.CompareHashAndPassword(a.hashFalso, []byte(palavraPasse))
+		a.falhou(chaveUtilizador, chaveIP, agora)
+		return "", acessobd.Utilizador{}, errCredenciais
+	case err != nil:
+		return "", acessobd.Utilizador{}, fmt.Errorf("obter utilizador: %w", err)
+	}
+	if bcrypt.CompareHashAndPassword([]byte(u.HashPalavraPasse), []byte(palavraPasse)) != nil || !u.Ativo {
+		a.falhou(chaveUtilizador, chaveIP, agora)
+		return "", acessobd.Utilizador{}, errCredenciais
+	}
+
+	a.limite.limpar(chaveUtilizador)
+	token, err := a.sessoes.Criar(ctx, u.Utilizador, u.Papel)
+	if err != nil {
+		return "", acessobd.Utilizador{}, err
+	}
+	return token, u, nil
+}
+
+func (a *Autenticador) falhou(chaveUtilizador, chaveIP string, agora time.Time) {
+	a.limite.falhou(chaveUtilizador, agora)
+	a.limite.falhou(chaveIP, agora)
+}
+
+// limitador conta falhas por chave numa janela deslizante.
+type limitador struct {
+	mu     sync.Mutex
+	falhas map[string][]time.Time
+	max    int
+	janela time.Duration
+}
+
+func (l *limitador) bloqueado(chave string, agora time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.recentes(chave, agora)) >= l.max
+}
+
+func (l *limitador) falhou(chave string, agora time.Time) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.falhas[chave] = append(l.recentes(chave, agora), agora)
+}
+
+func (l *limitador) limpar(chave string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.falhas, chave)
+}
+
+// recentes devolve as falhas dentro da janela e esquece as antigas. Chamado com o mutex bloqueado.
+func (l *limitador) recentes(chave string, agora time.Time) []time.Time {
+	var dentro []time.Time
+	for _, t := range l.falhas[chave] {
+		if agora.Sub(t) < l.janela {
+			dentro = append(dentro, t)
 		}
 	}
-
-	ga.tentativas[chave] = recentes
-
-	if len(recentes) >= ga.tentativasLimite {
-		return fmt.Errorf("muitas tentativas")
+	if len(dentro) == 0 {
+		delete(l.falhas, chave)
+	} else {
+		l.falhas[chave] = dentro
 	}
-	return nil
+	return dentro
 }
-
-// RegistarTentativaFalhada registra uma tentativa falhada.
-func (ga *GestorAutenticacao) RegistarTentativaFalhada(chave string, agora time.Time) {
-	ga.tentativas[chave] = append(ga.tentativas[chave], agora)
-}
-
-// LimparTentativas limpa as tentativas falhadas para um utilizador (após sucesso).
-func (ga *GestorAutenticacao) LimparTentativas(chave string) {
-	delete(ga.tentativas, chave)
-}
-
-// VerificarSenha compara a senha fornecida com o hash armazenado.
-func VerificarSenha(senhaFornecida, hashArmazenado string) bool {
-	return bcrypt.CompareHashAndPassword([]byte(hashArmazenado), []byte(senhaFornecida)) == nil
-}
-
-// GerarToken gera um token aleatório de 32 bytes em base64url.
-func GerarToken() (string, error) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return "", fmt.Errorf("gerar token aleatório: %w", err)
-	}
-	return base64.RawURLEncoding.EncodeToString(buf), nil
-}
-
-// HashToken calcula o SHA-256 do token.
-func HashToken(token string) string {
-	h := sha256.Sum256([]byte(token))
-	return base64.StdEncoding.EncodeToString(h[:])
-}
-
-// CriarUtilizadorPadrao cria o utilizador GESTOR se não houver nenhum.
-func CriarUtilizadorPadrao(ctx context.Context, comandos Comandos, log *slog.Logger) error {
-	utilizador := config.Texto("GESTOR_UTILIZADOR", "gestor")
-	palavra := config.Texto("GESTOR_PALAVRA_PASSE", "")
-
-	if palavra == "" || palavra == "mudar-isto" {
-		log.Error("palavra-passe do gestor vazia ou padrão", "GESTOR_PALAVRA_PASSE", palavra)
-		return fmt.Errorf("GESTOR_PALAVRA_PASSE inválida: recusando arrancar")
-	}
-
-	resp, err := comandos.Enviar(ctx, "leitura.contar_utilizadores", "", map[string]any{})
-	if err != nil {
-		return fmt.Errorf("contar utilizadores: %w", err)
-	}
-
-	var resultado map[string]any
-	if err := json.Unmarshal(resp.Dados, &resultado); err != nil {
-		return fmt.Errorf("desserializar resposta: %w", err)
-	}
-
-	count, ok := resultado["count"].(float64)
-	if !ok || count > 0 {
-		return nil
-	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(palavra), 12)
-	if err != nil {
-		return fmt.Errorf("gerar bcrypt: %w", err)
-	}
-
-	params := map[string]any{
-		"utilizador": utilizador,
-		"senha_hash": string(hash),
-		"papel":      "GESTOR",
-	}
-
-	_, err = comandos.Enviar(ctx, "leitura.criar_utilizador", "", params)
-	if err != nil {
-		return fmt.Errorf("criar utilizador: %w", err)
-	}
-
-	log.Info("utilizador gestor criado", "utilizador", utilizador)
-	return nil
-}
-
-// ObterUtilizador obtém as informações do utilizador (nome e papel).
-// Retorna (utilizador, papel, erro).
-func (ga *GestorAutenticacao) ObterUtilizador(ctx context.Context, utilizador string) (string, string, error) {
-	resp, err := ga.comandos.Enviar(ctx, "leitura.obter_utilizador", "", map[string]any{"utilizador": utilizador})
-	if err != nil {
-		return "", "", fmt.Errorf("obter utilizador: %w", err)
-	}
-
-	var resultado map[string]any
-	if err := json.Unmarshal(resp.Dados, &resultado); err != nil {
-		return "", "", fmt.Errorf("desserializar resposta: %w", err)
-	}
-
-	papel, _ := resultado["papel"].(string)
-	return utilizador, papel, nil
-}
-
-// CookieSeguro cria um cookie de sessão com os atributos corretos.
-func CookieSeguro(token string, expiracao time.Time, tlsAtivo bool, ehLocalhost bool) *http.Cookie {
-	secure := tlsAtivo && !ehLocalhost
-	return &http.Cookie{
-		Name:     "tp_sessao",
-		Value:    token,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Secure:   secure,
-		Expires:  expiracao,
-	}
-}
-
-// ExtraireToken extrai o token do cookie da requisição.
-func ExtraireToken(r *http.Request) string {
-	cookie, err := r.Cookie("tp_sessao")
-	if err != nil {
-		return ""
-	}
-	return cookie.Value
-}
-
-// MensagemCredenciaisInvalidas é a mensagem de erro genérica para evitar ataques.
-const MensagemCredenciaisInvalidas = "credenciais inválidas"

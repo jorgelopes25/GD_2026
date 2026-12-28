@@ -17,10 +17,12 @@ type detalheErro struct {
 	Mensagem string `json:"mensagem"`
 }
 
-// codigoTimeout e codigoSemAutenticacao são códigos próprios do C0 (não vêm dos serviços).
+// Códigos próprios do C0 (não vêm dos serviços).
 const (
-	codigoTimeout         = "TIMEOUT"
-	codigoSemAutenticacao = "AUTENTICACAO_PENDENTE"
+	codigoTimeout               = "TIMEOUT"
+	codigoNaoAutenticado        = "NAO_AUTENTICADO"
+	codigoDemasiadasTentativas  = "DEMASIADAS_TENTATIVAS"
+	codigoAutenticacaoDesligada = "AUTENTICACAO_DESLIGADA"
 )
 
 // escreverErro envia um erro no formato uniforme.

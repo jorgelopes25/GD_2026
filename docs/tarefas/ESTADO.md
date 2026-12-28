@@ -26,7 +26,7 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T20 | FEITO | tarefa/T20-c2-vigilante-sincronizacao | 2026-12-22 | Vigilante de sincronização, Classificar() com 6 testes, ciclo periódico, configuração LIMIARES_SYNC/PERIODO_VIGILANCIA, publicação de anomalias; métodos na topologia para gerenciar fontes; sem push |
 | T21 | FEITO | tarefa/T21-c3-topologia | 2026-12-18 | carga inicial, comandos topologia.* com regras de conflito, publicação em configuracao; testes com fakes; verificado ao vivo (criar, editar, versão antiga 409, fechar, remover); RNF09 fica para depois de T26; sem push |
 | T22 | FEITO | tarefa/T22-c0-gateway-api | 2026-12-18 | internal/gestor (cliente e servidor, integração a passar), C0 com rotas, SSE, OpenAPI válido (Redocly); projeções provisórias (T24); autenticação em porta até T23; sem push |
-| T23 | EM CURSO | tarefa/T23-c0-autenticacao | 2026-12-22 | MVP: GestorAutenticacao (login, limite 5 tentativas/15m), GestorSessoes (cache 10s, inatividade 15m), rotas POST/DELETE /api/sessao, middleware, proteção CSRF, auditoria (23 testes passando); faltam integração rotas, TLS autoassinado, utilizador padrão no arranque, testes de expiração/CSRF/papel |
+| T23 | FEITO | tarefa/T23-c0-autenticacao | 2026-12-28 | login bcrypt (custo 12, hash fixo para utilizador inexistente), limite 5 falhas/15 min por utilizador e IP, sessões no C9 só com SHA-256 do token, cache 10 s, CSRF X-Requested-With, papel GESTOR nas escritas, auditoria antes/depois de cada comando, utilizador inicial, TLS autoassinado; 17 testes (-race); OpenAPI atualizado (cookie tp_sessao); id da auditoria gerado no C0 (não é o correlacao_id do Kafka); sem push |
 | T24 | POR FAZER | | | |
 | T25 | POR FAZER | | | |
 | T26 | POR FAZER | | | |

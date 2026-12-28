@@ -65,7 +65,7 @@ func depsTeste(f *comandosFalsos, p Projecoes) *Dependencias {
 	}
 	return &Dependencias{
 		Comandos: f, Projecoes: p, Difusor: NovoDifusor(), Relogio: relogio.Real(),
-		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), TimeoutComando: 2 * time.Second, AutenticacaoAtiva: true,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), TimeoutComando: 2 * time.Second,
 	}
 }
 
@@ -102,16 +102,6 @@ func TestEstaticosESaudeComCabecalhosDeSeguranca(t *testing.T) {
 		if got := s.Header().Get(cab); got != val {
 			t.Errorf("%s = %q; esperado %q", cab, got, val)
 		}
-	}
-}
-
-func TestRotasComAutenticacaoPendenteRespondem503(t *testing.T) {
-	d := depsTeste(&comandosFalsos{}, nil)
-	d.AutenticacaoAtiva = false
-	h := novoRouter(d)
-	w := pedir(t, h, http.MethodPost, "/api/topologia/espaco", `{"espaco_id":"CAIS01"}`)
-	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), codigoSemAutenticacao) {
-		t.Fatalf("sem autenticação: %d %s", w.Code, w.Body.String())
 	}
 }
 

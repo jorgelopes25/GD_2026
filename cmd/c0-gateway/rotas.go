@@ -30,9 +30,11 @@ type Dependencias struct {
 	Relogio        relogio.Relogio
 	Log            *slog.Logger
 	TimeoutComando time.Duration
-	// AutenticacaoAtiva é falso até à T23: as rotas que exigem sessão ou papel respondem 503,
-	// a não ser que SEM_AUTENTICACAO=1 (só desenvolvimento) as deixe passar como utilizador de desenvolvimento.
-	AutenticacaoAtiva bool
+	// Sessoes e Autenticador ficam a nil só com SEM_AUTENTICACAO=1 (desenvolvimento): tudo passa como GESTOR.
+	Sessoes      *Sessoes
+	Autenticador *Autenticador
+	// TLS ligado: o cookie de sessão leva sempre Secure.
+	TLS bool
 }
 
 // chaveUtilizador guarda no contexto do pedido quem o fez.
@@ -48,18 +50,6 @@ func utilizadorDe(r *http.Request) string {
 	return ""
 }
 
-// exigir protege uma rota: sem autenticação ativa, responde 503 (T23 ainda não existe).
-func (d *Dependencias) exigir(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !d.AutenticacaoAtiva {
-			escreverErro(w, http.StatusServiceUnavailable, codigoSemAutenticacao,
-				"autenticação ainda não configurada (T23); em desenvolvimento usar SEM_AUTENTICACAO=1")
-			return
-		}
-		h(w, r.WithContext(context.WithValue(r.Context(), chaveUtilizador{}, utilizadorDoDesenvolvimento)))
-	}
-}
-
 // novoRouter monta as rotas da API e os ficheiros estáticos, com os cabeçalhos de segurança.
 func novoRouter(d *Dependencias) http.Handler {
 	mux := http.NewServeMux()
@@ -67,6 +57,11 @@ func novoRouter(d *Dependencias) http.Handler {
 		escreverDados(w, http.StatusOK, json.RawMessage(`{"estado":"pronto"}`))
 	})
 	mux.Handle("GET /", http.FileServer(http.FS(web.Ficheiros)))
+
+	// Sessão.
+	mux.HandleFunc("POST /api/sessao", d.entrar)
+	mux.HandleFunc("DELETE /api/sessao", d.exigirSessao(d.exigirCSRF(d.sair)))
+	mux.HandleFunc("GET /api/eu", d.exigirSessao(d.eu))
 
 	// Leitura (projeções).
 	mux.HandleFunc("GET /api/estado", d.exigir(d.estado))
