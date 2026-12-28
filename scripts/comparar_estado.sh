@@ -1,39 +1,37 @@
-#!/bin/bash
-# comparar_estado.sh exporta o estado da projeção C9 para um ficheiro.
-# Uso: bash scripts/comparar_estado.sh /tmp/antes.txt
-# Depois de reconstruir: bash scripts/comparar_estado.sh /tmp/depois.txt
-# diff /tmp/antes.txt /tmp/depois.txt
+#!/usr/bin/env bash
+# comparar_estado.sh — exporta a projeção do estado (estado_virtual) para comparar antes e depois de reconstruir.
+#
+#   bash scripts/comparar_estado.sh /tmp/antes.txt                 # exporta
+#   bash scripts/comparar_estado.sh /tmp/antes.txt /tmp/depois.txt # compara (diff; sai com 0 se idênticos)
+#
+# Exporta estado_espaco (ordenado por espaco_id, sem atualizado_em) e ocupacao_parque (sem atualizado_em).
+# Lê o MySQL operacional dentro do contentor, com a palavra-passe de root que o próprio contentor já tem;
+# nada é passado na linha de comandos do anfitrião.
+set -euo pipefail
 
-set -e
-
-if [ -z "$1" ]; then
-    echo "Uso: $0 <ficheiro_saida>"
+if [ $# -eq 2 ]; then
+  if diff -u "$1" "$2"; then
+    echo "idêntico" >&2
+  else
+    echo "DIFERENTE" >&2
     exit 1
+  fi
+  exit 0
+fi
+if [ $# -ne 1 ]; then
+  echo "uso: $0 <ficheiro> | $0 <antes> <depois>" >&2
+  exit 2
 fi
 
+cd "$(dirname "$0")/.."
 SAIDA="$1"
+CONSULTA="
+SELECT 'espaco', espaco_id, estado_atual, IFNULL(ultimo_evento_id,'NULL'), IFNULL(ultimo_evento_em,'NULL')
+  FROM estado_virtual.estado_espaco ORDER BY espaco_id;
+SELECT 'parque', parque_id, ocupados, capacidade, IFNULL(ultimo_evento_id,'NULL'), IFNULL(ultimo_evento_em,'NULL')
+  FROM estado_virtual.ocupacao_parque ORDER BY parque_id;"
 
-# Exportar estado_virtual.estado_espaco (ordenado por espaco_id, sem atualizado_em)
-# Nota: Esta é uma estrutura conceptual. A implementação real requer:
-# - Ligação a C9 (MySQL)
-# - Query SQL: SELECT espaco_id, estado, ultimo_evento_id FROM estado_virtual.estado_espaco ORDER BY espaco_id
+docker compose exec -T mysql-operacional \
+  sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N -B' <<<"$CONSULTA" 2>/dev/null >"$SAIDA"
 
-echo "# Estado do parque: $(date)" > "$SAIDA"
-echo "# Exportado de C9 (estado_virtual)" >> "$SAIDA"
-
-# Placeholder: query a C9
-# mysql -h localhost -u root -psenha c9 -e \
-#   "SELECT espaco_id, estado, ultimo_evento_id FROM estado_virtual.estado_espaco ORDER BY espaco_id" \
-#   >> "$SAIDA"
-
-# Exportar ocupacao_parque
-# SELECT ocupados, capacidade FROM estado_virtual.parque LIMIT 1
-echo "" >> "$SAIDA"
-echo "# Ocupação do parque:" >> "$SAIDA"
-
-# Placeholder: query a C9
-# mysql -h localhost -u root -psenha c9 -e \
-#   "SELECT ocupados, capacidade FROM estado_virtual.parque LIMIT 1" \
-#   >> "$SAIDA"
-
-echo "Estado exportado para $SAIDA"
+echo "estado exportado para $SAIDA: $(grep -c '^espaco' "$SAIDA") espaços, $(grep -c '^parque' "$SAIDA") parque(s)" >&2

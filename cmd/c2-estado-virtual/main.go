@@ -24,8 +24,8 @@ func main() {
 
 func correr(ctx context.Context, b *servico.Base) error {
 	reconstruir := config.Booleano("RECONSTRUIR", false)
-	if reconstruir && config.Texto("CONFIRMAR_RECONSTRUCAO", "") != "sim" {
-		return errors.New("reconstrução recusada: RECONSTRUIR=true exige CONFIRMAR_RECONSTRUCAO=sim")
+	if err := confirmarReconstrucao(reconstruir, config.Texto("CONFIRMAR_RECONSTRUCAO", "")); err != nil {
+		return err
 	}
 
 	kcfg := kafka.Config{Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio}
@@ -65,7 +65,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 	var posEventos map[string]map[int32]int64
 	if reconstruir {
 		b.Log.Warn("RECONSTRUIR=true: a projeção do estado vai ser apagada e reconstruída")
-		if posEventos, err = Reconstruir(ctx, aplicador, kcfg, b.Log); err != nil {
+		if posEventos, _, err = Reconstruir(ctx, aplicador, carregadorKafka(kcfg), b.Log); err != nil {
 			return err
 		}
 	} else {

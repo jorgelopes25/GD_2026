@@ -95,9 +95,20 @@ func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, re
 		}
 		c.eventos[ev.EventoID] = true
 		c.sinc[ev.FonteID+"|"+ev.EspacoID] = acessobd.Sincronizacao{FonteID: ev.FonteID, EspacoID: ev.EspacoID, SyncStatus: mensagens.SincSincronizado}
-		if p.Posicao > c.posicoes[p.Particao] {
+		if atual, existe := c.posicoes[p.Particao]; !existe || p.Posicao > atual {
 			c.posicoes[p.Particao] = p.Posicao
 		}
+	case "estado.limpar_projecao":
+		var p acessobd.LimparProjecaoParams
+		json.Unmarshal(bruto, &p)
+		if p.Confirmacao != "APAGAR" {
+			return acessobd.ErrInvalido
+		}
+		n := len(c.espacos) + len(c.sinc) + len(c.eventos)
+		c.eventos, c.espacos = map[string]bool{}, map[string]mensagens.EstadoEspacoMsg{}
+		c.sinc, c.posicoes = map[string]acessobd.Sincronizacao{}, map[int32]int64{}
+		c.parque.Ocupados = 0
+		devolverC2(resultado, acessobd.LimpezaResultado{Apagados: int64(n)})
 	default:
 		return errors.New("operação inesperada no teste: " + operacao)
 	}
