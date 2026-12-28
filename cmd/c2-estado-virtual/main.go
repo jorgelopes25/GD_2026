@@ -1,16 +1,20 @@
-// c2-estado-virtual aplica eventos ao estado do parque.
-// Consome eventos-validados, aplica máquina de estados por espaço,
-// persiste em C9 e publica em estado (único escritor: CQRS).
+// c2-estado-virtual aplica os eventos validados ao estado de cada espaço e do parque, grava-o no C9 e publica-o em
+// estado. É o único escritor do estado (CQRS); a posição em eventos-validados fica no C9, na mesma transação.
 //
-//	C2_KAFKA_BROKERS=localhost:9092 go run ./cmd/c2-estado-virtual
+//	go run ./cmd/c2-estado-virtual
+//	RECONSTRUIR=true CONFIRMAR_RECONSTRUCAO=sim go run ./cmd/c2-estado-virtual   # apaga e reconstrói a projeção
 package main
 
 import (
 	"context"
-	"os"
+	"errors"
+	"fmt"
 	"time"
 
+	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
+	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
+	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/servico"
 )
 
@@ -18,85 +22,93 @@ func main() {
 	servico.Executar("c2-estado-virtual", correr)
 }
 
-// correr liga o consumidor de eventos, o aplicador e o publicador de estado.
 func correr(ctx context.Context, b *servico.Base) error {
-	// Nota: Esta é uma implementação estrutural. A integração completa requer:
-	// 1. Consumidor Kafka (ComPosicoes) para eventos-validados
-	// 2. Carregamento de topologia (Kafka configuracao)
-	// 3. Integração com C9 (estado.registar_transicao com transações)
-	// 4. Publicação em estado e anomalias
-	// 5. Tratamento de duplicados e conflitos (versão otimista)
-
-	kcfg := kafka.Config{
-		Brokers:   b.Cfg.KafkaBrokers,
-		Origem:    b.Cfg.Servico,
-		Instancia: b.Cfg.Instancia,
-		Log:       b.Log,
-		Relogio:   b.Relogio,
+	reconstruir := config.Booleano("RECONSTRUIR", false)
+	if reconstruir && config.Texto("CONFIRMAR_RECONSTRUCAO", "") != "sim" {
+		return errors.New("reconstrução recusada: RECONSTRUIR=true exige CONFIRMAR_RECONSTRUCAO=sim")
 	}
 
-	// Criar produtor (para publicar estado e anomalias).
+	kcfg := kafka.Config{Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio}
 	prod, err := kafka.NovoProdutor(kcfg)
 	if err != nil {
 		return err
 	}
 	defer prod.Fechar()
-
-	// Ligar o produtor.
 	ligacao, cancelar := context.WithTimeout(ctx, 10*time.Second)
 	err = prod.Ligar(ligacao)
 	cancelar()
 	if err != nil {
 		return err
 	}
+	bd, err := acessobd.Novo(kcfg)
+	if err != nil {
+		return err
+	}
+	defer bd.Fechar()
 
-	// Verificar se em modo reconstrução.
-	reconstruir := os.Getenv("RECONSTRUIR") == "true"
-	if reconstruir {
-		// Verificar confirmação de segurança.
-		if os.Getenv("CONFIRMAR_RECONSTRUCAO") != "sim" {
-			b.Log.Error("reconstrução recusada: CONFIRMAR_RECONSTRUCAO != 'sim'")
-			return nil
+	// Topologia: carrega o tópico configuracao até ao fim, depois continua a seguir as alterações.
+	top := NovaTopologia()
+	carga, cancelarCarga := context.WithTimeout(ctx, 60*time.Second)
+	posConfig, err := kafka.CarregarAteAoFim(carga, kcfg, []string{mensagens.TopicoConfiguracao}, func(m kafka.Mensagem) error {
+		if _, err := top.AplicarEnvelope(m.Envelope); err != nil {
+			b.Log.Warn("elemento de configuração ignorado", "posicao", m.Posicao, "erro", err)
 		}
-		b.Log.Info("RECONSTRUIR=true, CONFIRMAR_RECONSTRUCAO=sim: iniciando reconstrução")
-
-		// Criar aplicador em modo reconstrução (sem publicação).
-		aplicador := NovoAplicadorReconstrucao(prod, b.Log, b.Metricas, b.Relogio)
-
-		// Executar reconstrução.
-		if err := Reconstrucao(ctx, aplicador, b.Log); err != nil {
-			b.Log.Error("reconstrução falhou", "erro", err)
-			return err
-		}
-		b.Log.Info("reconstrução completada")
 		return nil
+	})
+	cancelarCarga()
+	if err != nil {
+		return fmt.Errorf("carregar a topologia: %w", err)
 	}
 
-	// Modo normal: criar aplicador e executar.
-	aplicador := NovoAplicador(prod, b.Log, b.Metricas, b.Relogio)
+	aplicador := NovoAplicador(bd, prod, top, b.Relogio, b.Log, b.Metricas)
 
-	// Executar aplicador (aguarda até cancelamento do contexto).
+	var posEventos map[string]map[int32]int64
+	if reconstruir {
+		b.Log.Warn("RECONSTRUIR=true: a projeção do estado vai ser apagada e reconstruída")
+		if posEventos, err = Reconstruir(ctx, aplicador, kcfg, b.Log); err != nil {
+			return err
+		}
+	} else {
+		if err := aplicador.Arrancar(ctx); err != nil {
+			return err
+		}
+		if posEventos, err = aplicador.Posicoes(ctx); err != nil {
+			return err
+		}
+	}
+
+	seguidor, err := kafka.NovoConsumidor(kcfg, []string{mensagens.TopicoConfiguracao}, kafka.ComPosicoes(posConfig))
+	if err != nil {
+		return err
+	}
+	defer seguidor.Fechar()
 	go func() {
-		if err := aplicador.Executar(ctx); err != nil {
-			b.Log.Error("aplicador parou", "erro", err)
+		err := seguidor.Executar(ctx, func(ctx context.Context, m kafka.Mensagem) error {
+			mudouParque, err := top.AplicarEnvelope(m.Envelope)
+			if err != nil {
+				b.Log.Warn("alteração de configuração ignorada", "posicao", m.Posicao, "erro", err)
+				return nil
+			}
+			if mudouParque {
+				return aplicador.MudouParque(ctx)
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, context.Canceled) {
+			b.Log.Error("seguimento da topologia parou", "erro", err)
 		}
 	}()
 
+	eventos, err := kafka.NovoConsumidor(kcfg, []string{mensagens.TopicoEventosValidados}, kafka.ComPosicoes(posEventos))
+	if err != nil {
+		return err
+	}
+	defer eventos.Fechar()
+
 	b.MarcarPronto()
-
-	// Aguardar cancelamento.
-	<-ctx.Done()
-
-	b.Log.Info("C2 parando")
+	b.Log.Info("C2 pronto: a aplicar eventos-validados", "espacos", len(top.Espacos()))
+	if err := eventos.Executar(ctx, aplicador.Tratar); err != nil && !errors.Is(err, context.Canceled) {
+		return fmt.Errorf("consumo de eventos-validados parou: %w", err)
+	}
 	return nil
 }
-
-// ServicosRequeridos lista os serviços que o C2 espera estar disponíveis.
-var ServicosRequeridos = []string{
-	"Kafka",
-	"MySQL (C9)",
-}
-
-// ImplantacaoLocal mostra como correr localmente para testes.
-// docker-compose -f compose.yaml --profile teste up c2-estado-virtual
-// docker-compose logs c2-estado-virtual -f

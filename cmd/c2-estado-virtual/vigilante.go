@@ -28,7 +28,7 @@ type Vigilante struct {
 	reg       *metricas.Registo
 	rel       relogio.Relogio
 	topologia *Topologia
-	cache     *Cache
+	cache     *Memoria
 
 	mu               sync.Mutex
 	ultimoEvento     map[string]time.Time
@@ -40,7 +40,7 @@ type Vigilante struct {
 }
 
 // NovoVigilante cria um novo vigilante de sincronização.
-func NovoVigilante(produtor *kafka.Produtor, log *slog.Logger, reg *metricas.Registo, rel relogio.Relogio, topologia *Topologia, cache *Cache) *Vigilante {
+func NovoVigilante(produtor *kafka.Produtor, log *slog.Logger, reg *metricas.Registo, rel relogio.Relogio, topologia *Topologia, cache *Memoria) *Vigilante {
 	return &Vigilante{
 		produtor:         produtor,
 		log:              log,
@@ -167,7 +167,7 @@ func (v *Vigilante) verificarSincronizacao(ctx context.Context) {
 		fonteID := partes[0]
 		espacoID := partes[1]
 
-		tipoFonte := v.topologia.ObterTipoFonte(fonteID)
+		tipoFonte := v.topologia.TipoFonte(fonteID)
 		if tipoFonte == "" {
 			continue
 		}
@@ -196,18 +196,8 @@ func (v *Vigilante) publicarMudancaSincronizacao(ctx context.Context, fonteID, e
 	v.ultimoSyncStatus[chaveCompleta] = novoStatus
 	v.mu.Unlock()
 
-	estadoAtual, existe := v.cache.ObterEspaco(espacoID)
-	if !existe {
-		return
-	}
-
-	msg := mensagens.EstadoEspacoMsg{
-		EspacoID:       espacoID,
-		Estado:         estadoAtual.Estado,
-		SyncStatus:     novoStatus,
-		UltimoEventoID: estadoAtual.UltimoEventoID,
-		AlteradoEm:     agora,
-	}
+	msg := v.cache.mensagemEspaco(espacoID, agora)
+	msg.SyncStatus = novoStatus
 
 	_, err := v.produtor.Publicar(ctx, "estado", espacoID, "estado_espaco", msg)
 	if err != nil {

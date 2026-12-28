@@ -41,7 +41,7 @@ func CriarUtilizadorInicial(ctx context.Context, bd AcessoDados, utilizador, pal
 		return false, errors.New("GESTOR_UTILIZADOR vazio")
 	}
 	var contagem acessobd.ContagemResultado
-	if err := bd.Executar(ctx, "leitura.contar_utilizadores", "", struct{}{}, &contagem); err != nil {
+	if err := bd.Executar(ctx, "leitura.contar_utilizadores", "utilizadores", struct{}{}, &contagem); err != nil {
 		return false, fmt.Errorf("contar utilizadores: %w", err)
 	}
 	if contagem.N > 0 {

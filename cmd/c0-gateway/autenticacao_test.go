@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,10 @@ func novaBDFalsa() *bdFalsa {
 	return &bdFalsa{utilizadores: map[string]acessobd.Utilizador{}, sessoes: map[string]acessobd.Sessao{}, chamadas: map[string]int{}}
 }
 
-func (b *bdFalsa) Executar(_ context.Context, operacao, _ string, params, resultado any) error {
+func (b *bdFalsa) Executar(_ context.Context, operacao, chave string, params, resultado any) error {
+	if chave == "" {
+		return fmt.Errorf("%w: %s sem chave de ordenação", acessobd.ErrInvalido, operacao)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.chamadas[operacao]++

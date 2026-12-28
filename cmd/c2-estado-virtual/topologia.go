@@ -2,151 +2,120 @@ package main
 
 import (
 	"fmt"
+	"sort"
+	"sync"
 
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
 
-// Topologia regista os espaços e suas capacidades, carregada do tópico configuracao.
+// Topologia guarda o que o C2 precisa do tópico configuracao: o tipo de cada espaço, as fontes e o parque.
+// O seguidor da configuração escreve e o aplicador lê, em goroutines diferentes.
 type Topologia struct {
-	parqueCapacidade int                             // capacidade total do parque
-	espacos          map[string]mensagens.TipoEspaco // espaco_id → tipo
-	capacidades      map[string]int                  // espaco_id → capacidade (ou 0 se não aplicável)
-	fontes           map[string]FonteTopologia       // fonte_id → informações da fonte
+	mu      sync.RWMutex
+	espacos map[string]mensagens.TipoEspaco
+	fontes  map[string]mensagens.Fonte
+	parque  *mensagens.Parque
+	versoes map[string]int // "TIPO:id" -> última versão aplicada, também para elementos removidos
 }
 
-// FonteTopologia armazena informações sobre uma fonte de dados.
-type FonteTopologia struct {
-	TipoFonte mensagens.TipoFonte
-	Ativa     bool
-	EspacoID  string
-}
-
-// NovaTopologia cria uma nova topologia vazia.
+// NovaTopologia cria uma topologia vazia.
 func NovaTopologia() *Topologia {
-	return &Topologia{
-		espacos:     make(map[string]mensagens.TipoEspaco),
-		capacidades: make(map[string]int),
-		fontes:      make(map[string]FonteTopologia),
-	}
+	return &Topologia{espacos: map[string]mensagens.TipoEspaco{}, fontes: map[string]mensagens.Fonte{}, versoes: map[string]int{}}
 }
 
-// AplicarEspaco regista um espaço da topologia.
-func (t *Topologia) AplicarEspaco(e mensagens.Espaco) error {
-	t.espacos[e.EspacoID] = e.Tipo
+// Aplicar põe um elemento na topologia. Versões iguais ou mais antigas são ignoradas, para que a releitura do
+// tópico compactado não volte atrás. Devolve true se o parque mudou (a capacidade tem de ir ao C9).
+func (t *Topologia) Aplicar(e mensagens.ElementoConfiguracao) (bool, error) {
+	if err := e.Validar(); err != nil {
+		return false, fmt.Errorf("elemento de configuração inválido: %w", err)
+	}
+	chave := mensagens.ChaveConfiguracao(string(e.Tipo), e.ID)
 
-	// Registar a capacidade se aplicável.
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if atual, ok := t.versoes[chave]; ok && e.Versao <= atual {
+		return false, nil
+	}
+	t.versoes[chave] = e.Versao
+
 	switch e.Tipo {
-	case mensagens.EspacoCais, mensagens.EspacoLugar:
-		if e.Capacidade > 0 {
-			t.capacidades[e.EspacoID] = e.Capacidade
+	case mensagens.ElementoEspaco:
+		if e.Removido {
+			delete(t.espacos, e.ID)
+			return false, nil
 		}
+		esp, err := e.Espaco()
+		if err != nil {
+			return false, err
+		}
+		t.espacos[esp.EspacoID] = esp.Tipo
+	case mensagens.ElementoFonte:
+		if e.Removido {
+			delete(t.fontes, e.ID)
+			return false, nil
+		}
+		f, err := e.Fonte()
+		if err != nil {
+			return false, err
+		}
+		t.fontes[f.FonteID] = f
+	case mensagens.ElementoParque:
+		if e.Removido {
+			t.parque = nil
+			return false, nil
+		}
+		p, err := e.Parque()
+		if err != nil {
+			return false, err
+		}
+		t.parque = &p
+		return true, nil
 	}
-
-	return nil
+	return false, nil
 }
 
-// AplicarParque regista a capacidade do parque.
-func (t *Topologia) AplicarParque(p mensagens.Parque) error {
-	t.parqueCapacidade = p.CapacidadeViaturas
-	return nil
-}
-
-// AplicarFonte regista uma fonte da topologia.
-func (t *Topologia) AplicarFonte(f mensagens.Fonte) error {
-	t.fontes[f.FonteID] = FonteTopologia{
-		TipoFonte: f.TipoFonte,
-		Ativa:     f.Ativa,
-		EspacoID:  f.EspacoID,
+// AplicarEnvelope lê um envelope do tópico configuracao e aplica o elemento.
+func (t *Topologia) AplicarEnvelope(env mensagens.Envelope) (bool, error) {
+	var e mensagens.ElementoConfiguracao
+	if err := mensagens.Desembrulhar(env, mensagens.TipoElementoConfiguracao, &e); err != nil {
+		return false, err
 	}
-	return nil
+	return t.Aplicar(e)
 }
 
-// ObterTipo devolve o tipo de um espaço, ou false se desconhecido.
-func (t *Topologia) ObterTipo(espacoID string) (mensagens.TipoEspaco, bool) {
-	tipo, existe := t.espacos[espacoID]
-	return tipo, existe
+// TipoEspaco devolve o tipo de um espaço, ou false se não está na topologia.
+func (t *Topologia) TipoEspaco(id string) (mensagens.TipoEspaco, bool) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	tipo, ok := t.espacos[id]
+	return tipo, ok
 }
 
-// ObterCapacidade devolve a capacidade de um espaço (0 se não aplicável ou desconhecido).
-func (t *Topologia) ObterCapacidade(espacoID string) int {
-	return t.capacidades[espacoID]
+// TipoFonte devolve o tipo de uma fonte, ou "" se não está na topologia.
+func (t *Topologia) TipoFonte(id string) mensagens.TipoFonte {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.fontes[id].TipoFonte
 }
 
-// ObterTipoFonte devolve o tipo de uma fonte, ou "" se desconhecida.
-func (t *Topologia) ObterTipoFonte(fonteID string) mensagens.TipoFonte {
-	if f, existe := t.fontes[fonteID]; existe {
-		return f.TipoFonte
+// Parque devolve o parque da topologia.
+func (t *Topologia) Parque() (mensagens.Parque, bool) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	if t.parque == nil {
+		return mensagens.Parque{}, false
 	}
-	return ""
+	return *t.parque, true
 }
 
-// ObterFonte devolve as informações de uma fonte, ou false se desconhecida.
-func (t *Topologia) ObterFonte(fonteID string) (FonteTopologia, bool) {
-	f, existe := t.fontes[fonteID]
-	return f, existe
-}
-
-// ParqueCapacidade devolve a capacidade total do parque.
-func (t *Topologia) ParqueCapacidade() int {
-	return t.parqueCapacidade
-}
-
-// Validar verifica se a topologia é válida.
-func (t *Topologia) Validar() error {
-	if t.parqueCapacidade <= 0 {
-		return fmt.Errorf("capacidade do parque não inicializada ou inválida: %d", t.parqueCapacidade)
+// Espacos devolve os identificadores dos espaços, ordenados.
+func (t *Topologia) Espacos() []string {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	ids := make([]string, 0, len(t.espacos))
+	for id := range t.espacos {
+		ids = append(ids, id)
 	}
-	if len(t.espacos) == 0 {
-		return fmt.Errorf("topologia vazia (nenhum espaço registado)")
-	}
-	return nil
-}
-
-// Estado de um espaço em memória.
-type EstadoEspaco struct {
-	ID             string
-	Estado         mensagens.EstadoEspaco
-	UltimoEventoID *string
-	UltimoEventoEm *int64 // Unix nanoseconds
-}
-
-// Estado do parque em memória.
-type EstadoParque struct {
-	ID         string
-	Ocupados   int
-	Capacidade int
-}
-
-// Cache em memória do estado do parque e dos espaços.
-type Cache struct {
-	parque  EstadoParque
-	espacos map[string]EstadoEspaco
-}
-
-// NovoCache cria um novo cache de estado.
-func NovoCache() *Cache {
-	return &Cache{
-		espacos: make(map[string]EstadoEspaco),
-	}
-}
-
-// ObterEspaco devolve o estado de um espaço, ou false se desconhecido.
-func (c *Cache) ObterEspaco(espacoID string) (EstadoEspaco, bool) {
-	estado, existe := c.espacos[espacoID]
-	return estado, existe
-}
-
-// AtualizarEspaco atualiza o estado de um espaço em cache.
-func (c *Cache) AtualizarEspaco(e EstadoEspaco) {
-	c.espacos[e.ID] = e
-}
-
-// ObterParque devolve o estado do parque.
-func (c *Cache) ObterParque() EstadoParque {
-	return c.parque
-}
-
-// AtualizarParque atualiza o estado do parque em cache.
-func (c *Cache) AtualizarParque(p EstadoParque) {
-	c.parque = p
+	sort.Strings(ids)
+	return ids
 }

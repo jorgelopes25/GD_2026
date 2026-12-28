@@ -147,7 +147,6 @@ services:
 
   c2-estado-virtual:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c2-estado-virtual } }
     environment:
       <<: *env-comum
