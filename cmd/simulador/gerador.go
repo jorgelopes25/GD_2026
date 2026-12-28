@@ -248,8 +248,10 @@ func (p *Plano) adicionar(fonte, espaco string, tipo mensagens.TipoEvento, estad
 	return len(p.Mensagens) - 1
 }
 
-// finalizar descarta o que passa do fim do cenário, ordena por instante, atribui evento_id (<fonte>-<n>, n por fonte)
-// e fixa o corpo JSON de cada mensagem.
+// finalizar descarta o que passa do fim do cenário, ordena por instante, atribui evento_id
+// (<fonte>-<T0 em segundos Unix>-<n>, n por fonte) e fixa o corpo JSON de cada mensagem. O T0 no identificador
+// faz com que duas corridas não repitam identificadores (o C9 recusaria a segunda como DUPLICADO); com o mesmo T0
+// (--inicio ou --sem-espera) os identificadores são os mesmos, para os testes serem reprodutíveis.
 func (p *Plano) finalizar() {
 	var ficam []Mensagem
 	for _, m := range p.Mensagens {
@@ -268,7 +270,7 @@ func (p *Plano) finalizar() {
 	for i := range ficam {
 		m := &ficam[i]
 		contagem[m.Evento.FonteID]++
-		m.Evento.EventoID = fmt.Sprintf("%s-%d", m.Evento.FonteID, contagem[m.Evento.FonteID])
+		m.Evento.EventoID = fmt.Sprintf("%s-%d-%d", m.Evento.FonteID, p.T0.Unix(), contagem[m.Evento.FonteID])
 		corpo, err := json.Marshal(m.Evento)
 		if err != nil {
 			panic(fmt.Sprintf("evento %s não serializa: %v", m.Evento.EventoID, err)) // só há tipos simples
