@@ -19,6 +19,17 @@ components:
       name: tp_sessao
       description: Sessão do Gestor, criada por POST /api/sessao. Expira após 15 min sem pedidos.
   schemas:
+    AnomaliaRegistada:
+      type: object
+      properties:
+        anomalia_uid: {type: [string, 'null']}
+        evento_id: {type: [string, 'null']}
+        fonte_id: {type: [string, 'null']}
+        espaco_id: {type: [string, 'null']}
+        origem: {type: [string, 'null']}
+        motivo: {type: string, description: '"<MOTIVO>: <detalhe>", até 255 caracteres'}
+        payload_original: {description: 'JSON original, ou null'}
+        detetado_em: {type: string, format: date-time}
     Eu:
       type: object
       required: [utilizador, papel]
@@ -265,12 +276,18 @@ paths:
       operationId: get_api_anomalias
       summary: Anomalias registadas (indicadores.listar_anomalias)
       parameters:
-        - {name: fonte, in: query, schema: {type: string}}
-        - {name: desde, in: query, schema: {type: string, format: date-time}}
-        - {name: ate, in: query, schema: {type: string, format: date-time}}
-        - {name: limite, in: query, schema: {type: integer, minimum: 1}}
+        - {name: fonte, in: query, description: fonte_id, schema: {type: string}}
+        - {name: motivo, in: query, description: 'código do motivo, ex. SENSOR_DESCONHECIDO', schema: {type: string}}
+        - {name: desde, in: query, description: inclusivo, schema: {type: string, format: date-time}}
+        - {name: ate, in: query, description: inclusivo, schema: {type: string, format: date-time}}
+        - {name: limite, in: query, description: 'omissão 100', schema: {type: integer, minimum: 1, maximum: 500}}
       responses:
-        '200': {description: Anomalias}
+        '200':
+          description: Anomalias, mais recentes primeiro
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/AnomaliaRegistada'}}
+        '400': {$ref: '#/components/responses/Erro'}
         '504': {$ref: '#/components/responses/Erro'}
   /api/exportacoes:
     post:

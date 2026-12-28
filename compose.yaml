@@ -183,7 +183,6 @@ services:
 
   c6-gestao-indicadores:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c6-gestao-indicadores } }
     environment:
       <<: *env-comum

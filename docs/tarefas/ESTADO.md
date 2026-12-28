@@ -36,7 +36,7 @@ Cada agente atualiza a sua linha ao começar (`EM CURSO`) e ao terminar (`FEITO`
 | T30 | POR FAZER | | | |
 | T31 | POR FAZER | | | |
 | T32 | POR FAZER | | | |
-| T33 | POR FAZER | | | |
+| T33 | FEITO | tarefa/T33-c6-anomalias | 2026-12-28 | Serviço C6 com partes independentes (anomalias, comandos; uma que falhe termina o serviço). Consumidor de `anomalias` no grupo `c6-anomalias` → `indicadores.gravar_anomalia` (DUPLICADO ignorado, motivo `<MOTIVO>: <detalhe>` ≤ 255 caracteres); comando `indicadores.listar_anomalias` (fonte_id, motivo, desde/ate inclusivos, limite ≤ 500, omissão 100). C9: operações com consulta fixa (filtros ausentes = NULL). C0: `/api/anomalias` passa a enviar os filtros com os nomes e tipos certos e recusa os mal escritos com 400 (antes ia `fonte` e `limite` em texto). Testes: 15 unitários no C6, integração no C9 contra MySQL (reentrega, filtros). Integrado: 328 anomalias do histórico registadas, sensor desconhecido visível em `/api/anomalias`, reinício sem reler |
 | T34 | POR FAZER | | | |
 | T35 | POR FAZER | | | |
 | T36 | POR FAZER | | | |

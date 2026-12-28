@@ -256,10 +256,29 @@ func TestProjecoesFiltramPorEstadoECondutor(t *testing.T) {
 func TestAnomaliasEnviamOsFiltrosDaQuery(t *testing.T) {
 	f := &comandosFalsos{resposta: gestor.Ok([]any{})}
 	h := novoRouter(depsTeste(f, nil))
-	pedir(t, h, http.MethodGet, "/api/anomalias?fonte=SENSOR-1&limite=20", "")
+	pedir(t, h, http.MethodGet, "/api/anomalias?fonte=SENSOR-1&motivo=SENSOR_DESCONHECIDO&desde=2026-12-28T10:00:00Z&limite=20", "")
 	c := f.ultima(t)
-	if c.comando != "indicadores.listar_anomalias" || c.params["fonte"] != "SENSOR-1" || c.params["limite"] != "20" {
+	if c.comando != "indicadores.listar_anomalias" || c.params["fonte_id"] != "SENSOR-1" || c.params["motivo"] != "SENSOR_DESCONHECIDO" ||
+		c.params["desde"] != "2026-12-28T10:00:00Z" || c.params["limite"] != float64(20) {
 		t.Fatalf("anomalias: %s %v", c.comando, c.params)
+	}
+	if _, existe := c.params["ate"]; existe {
+		t.Fatalf("filtro ausente não devia ser enviado: %v", c.params)
+	}
+
+	pedir(t, h, http.MethodGet, "/api/anomalias", "")
+	if c := f.ultima(t); len(c.params) != 0 {
+		t.Fatalf("sem filtros devia enviar {}: %v", c.params)
+	}
+}
+
+func TestAnomaliasRecusamFiltrosMalEscritos(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok([]any{})}
+	h := novoRouter(depsTeste(f, nil))
+	for _, q := range []string{"desde=ontem", "ate=2026-12-28", "limite=0", "limite=501", "limite=dez"} {
+		if w := pedir(t, h, http.MethodGet, "/api/anomalias?"+q, ""); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", q, w.Code, w.Body.String())
+		}
 	}
 }
 

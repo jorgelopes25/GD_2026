@@ -7,8 +7,10 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
+	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 	"github.com/grupo4/pentagono-twinpark/web"
@@ -83,7 +85,7 @@ func novoRouter(d *Dependencias) http.Handler {
 	mux.HandleFunc("GET /api/regras", d.exigir(d.comando("regras.listar", http.StatusOK, semParametros)))
 	mux.HandleFunc("POST /api/regras", d.exigir(d.comando("regras.gravar", http.StatusCreated, corpoEm("regra"))))
 	mux.HandleFunc("PUT /api/regras/{id}", d.exigir(d.comando("regras.gravar", http.StatusOK, idECorpo("id", "regra"))))
-	mux.HandleFunc("GET /api/anomalias", d.exigir(d.comando("indicadores.listar_anomalias", http.StatusOK, filtrosDaQuery)))
+	mux.HandleFunc("GET /api/anomalias", d.exigir(d.comando("indicadores.listar_anomalias", http.StatusOK, filtrosAnomalias)))
 	mux.HandleFunc("POST /api/exportacoes", d.exigir(d.comando("exportacao.criar", http.StatusCreated, corpoComo)))
 	mux.HandleFunc("GET /api/exportacoes/{id}/ficheiro", d.exigir(d.comando("exportacao.obter_ficheiro", http.StatusOK, idEm("id"))))
 	mux.HandleFunc("GET /api/simulacoes", d.exigir(d.comando("simulacao.listar", http.StatusOK, semParametros)))
@@ -193,8 +195,39 @@ func idECorpo(campoId, campoCorpo string) func(http.ResponseWriter, *http.Reques
 	}
 }
 
-// filtrosDaQuery envia os filtros da query string tal como vieram (fonte, desde, ate, limite).
-func filtrosDaQuery(_ http.ResponseWriter, r *http.Request) (any, bool) {
+// filtrosAnomalias lê os filtros da query string (fonte, motivo, desde, ate em RFC 3339, limite) para os
+// parâmetros de indicadores.listar_anomalias. Os ausentes ficam de fora; os mal escritos são 400.
+func filtrosAnomalias(w http.ResponseWriter, r *http.Request) (any, bool) {
 	q := r.URL.Query()
-	return map[string]string{"fonte": q.Get("fonte"), "desde": q.Get("desde"), "ate": q.Get("ate"), "limite": q.Get("limite")}, true
+	var p acessobd.ListarAnomaliasParams
+	if v := q.Get("fonte"); v != "" {
+		p.FonteID = &v
+	}
+	if v := q.Get("motivo"); v != "" {
+		p.Motivo = &v
+	}
+	for _, f := range []struct {
+		nome    string
+		destino **time.Time
+	}{{"desde", &p.Desde}, {"ate", &p.Ate}} {
+		v := q.Get(f.nome)
+		if v == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			escreverErro(w, http.StatusBadRequest, "INVALIDO", f.nome+" tem de ser uma data RFC 3339, ex. 2026-12-28T10:00:00Z")
+			return nil, false
+		}
+		*f.destino = &t
+	}
+	if v := q.Get("limite"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > acessobd.LimiteAnomaliasMaximo {
+			escreverErro(w, http.StatusBadRequest, "INVALIDO", "limite tem de ser um inteiro entre 1 e 500")
+			return nil, false
+		}
+		p.Limite = n
+	}
+	return p, true
 }
