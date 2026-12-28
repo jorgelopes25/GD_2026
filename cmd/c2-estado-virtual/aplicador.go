@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 
 	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
@@ -40,6 +41,13 @@ type Aplicador struct {
 
 	// semPublicar fica ligado durante a reconstrução, para não repetir efeitos a jusante.
 	semPublicar bool
+
+	// limiares: tipos de fonte vigiados (LIMIARES_SYNC). Definidos pelo NovoVigilante, antes de Arrancar.
+	limiares map[mensagens.TipoFonte]LimiarFonte
+
+	// mu serializa a aplicação de eventos, a vigilância e as mudanças do parque: a vigilância não pode gravar
+	// DESATUALIZADO depois de um evento ter acabado de repor SINCRONIZADO.
+	mu sync.Mutex
 }
 
 // NovoAplicador liga as peças.
@@ -97,8 +105,21 @@ func (a *Aplicador) recarregar(ctx context.Context) error {
 	if err := a.bd.Executar(ctx, "estado.obter_parque", chaveParque(p.ParqueID), acessobd.ParqueParams{ParqueID: p.ParqueID}, &parque); err != nil {
 		return fmt.Errorf("obter parque: %w", err)
 	}
-	a.mem.carregar(espacos, sinc, parque)
+	agora := a.rel.Agora()
+	a.mem.carregar(espacos, sinc, parque, agora)
+	a.mem.semear(a.fontesVigiadas(), agora)
 	return nil
+}
+
+// fontesVigiadas são as fontes ativas da topologia, com espaço, de um tipo com limiares.
+func (a *Aplicador) fontesVigiadas() []mensagens.Fonte {
+	var out []mensagens.Fonte
+	for _, f := range a.top.Fontes() {
+		if _, vigiada := a.limiares[f.TipoFonte]; vigiada && f.Ativa && f.EspacoID != "" {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // Posicoes devolve, por partição de eventos-validados, a última posição já gravada no C9 (para ComPosicoes).
@@ -114,6 +135,8 @@ func (a *Aplicador) Posicoes(ctx context.Context) (map[string]map[int32]int64, e
 
 // MudouParque leva ao C9 uma alteração da capacidade do parque vinda da topologia e publica o parque.
 func (a *Aplicador) MudouParque(ctx context.Context) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	if err := a.iniciarParque(ctx); err != nil {
 		return err
 	}
@@ -132,6 +155,8 @@ func (a *Aplicador) Tratar(ctx context.Context, m kafka.Mensagem) error {
 // Aplicar decide, grava e publica um evento. Devolve erro só quando vale a pena repetir (C9 sem resposta ou
 // publicação falhada); o consumidor repete com atraso crescente, sem avançar, e a ordem mantém-se.
 func (a *Aplicador) Aplicar(ctx context.Context, ev mensagens.EventoValidado, topico string, particao int32, posicao int64) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
 	log := a.log.With("evento_id", ev.EventoID, "espaco_id", ev.EspacoID, "fonte_id", ev.FonteID)
 	for tentativa := 1; ; tentativa++ {
 		atual, parque := a.mem.atual(ev.EspacoID)

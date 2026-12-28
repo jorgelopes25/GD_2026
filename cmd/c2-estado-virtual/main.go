@@ -27,6 +27,11 @@ func correr(ctx context.Context, b *servico.Base) error {
 	if err := confirmarReconstrucao(reconstruir, config.Texto("CONFIRMAR_RECONSTRUCAO", "")); err != nil {
 		return err
 	}
+	limiares, err := LerLimiares(config.Texto("LIMIARES_SYNC", "SENSOR_VAGA=90s/300s"))
+	if err != nil {
+		return err
+	}
+	periodoVigilancia := config.Duracao("PERIODO_VIGILANCIA", 10*time.Second)
 
 	kcfg := kafka.Config{Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio}
 	prod, err := kafka.NovoProdutor(kcfg)
@@ -61,6 +66,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 	}
 
 	aplicador := NovoAplicador(bd, prod, top, b.Relogio, b.Log, b.Metricas)
+	vigilante := NovoVigilante(aplicador, limiares, periodoVigilancia, b.Metricas)
 
 	var posEventos map[string]map[int32]int64
 	if reconstruir {
@@ -104,6 +110,12 @@ func correr(ctx context.Context, b *servico.Base) error {
 		return err
 	}
 	defer eventos.Fechar()
+
+	go func() {
+		if err := vigilante.Executar(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			b.Log.Error("vigilante de sincronização parou", "erro", err)
+		}
+	}()
 
 	b.MarcarPronto()
 	b.Log.Info("C2 pronto: a aplicar eventos-validados", "espacos", len(top.Espacos()))

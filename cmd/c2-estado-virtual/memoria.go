@@ -1,6 +1,7 @@
 package main
 
 import (
+	"sort"
 	"sync"
 	"time"
 
@@ -14,7 +15,22 @@ type espacoMem struct {
 	estado         mensagens.EstadoEspaco
 	ultimoEventoID *string
 	ultimoEventoEm *time.Time
-	fontes         map[string]mensagens.SyncStatus
+	fontes         map[string]*fonteMem
+}
+
+// fonteMem é a sincronização de uma fonte num espaço, como em sincronizacao_fonte.
+type fonteMem struct {
+	status mensagens.SyncStatus
+	ultimo time.Time // último evento da fonte (carimbo do evento); para as semeadas, o instante em que apareceram
+	// semeada: fonte da topologia que ainda não enviou nada e não tem linha no C9. Sobrevive a um recarregar.
+	semeada bool
+}
+
+// sincFonte é uma linha da vista que o vigilante percorre.
+type sincFonte struct {
+	espacoID, fonteID string
+	status            mensagens.SyncStatus
+	ultimo            time.Time
 }
 
 // Memoria é a cópia em memória do estado guardado no C9. O C9 continua a ser a referência: em caso de conflito,
@@ -30,28 +46,87 @@ func NovaMemoria() *Memoria {
 	return &Memoria{espacos: map[string]*espacoMem{}}
 }
 
-// carregar substitui tudo pelo que veio do C9.
-func (m *Memoria) carregar(espacos []mensagens.EstadoEspacoMsg, sinc []acessobd.Sincronizacao, parque mensagens.EstadoParqueMsg) {
+// carregar substitui tudo pelo que veio do C9. Uma fonte sem último evento no C9 conta desde agora. As fontes
+// semeadas (sem linha no C9) mantêm-se, para um recarregar não lhes renovar o prazo.
+func (m *Memoria) carregar(espacos []mensagens.EstadoEspacoMsg, sinc []acessobd.Sincronizacao, parque mensagens.EstadoParqueMsg, agora time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	antigos := m.espacos
 	m.espacos = map[string]*espacoMem{}
 	for _, e := range espacos {
 		m.espacos[e.EspacoID] = &espacoMem{
 			estado: e.Estado, ultimoEventoID: e.UltimoEventoID, ultimoEventoEm: e.UltimoEventoEm,
-			fontes: map[string]mensagens.SyncStatus{},
+			fontes: map[string]*fonteMem{},
 		}
 	}
 	for _, s := range sinc {
-		m.espaco(s.EspacoID).fontes[s.FonteID] = s.SyncStatus
+		f := &fonteMem{status: s.SyncStatus, ultimo: agora}
+		if s.UltimoEventoEm != nil {
+			f.ultimo = *s.UltimoEventoEm
+		}
+		m.espaco(s.EspacoID).fontes[s.FonteID] = f
+	}
+	for espacoID, e := range antigos {
+		for fonteID, f := range e.fontes {
+			if _, existe := m.espaco(espacoID).fontes[fonteID]; f.semeada && !existe {
+				m.espaco(espacoID).fontes[fonteID] = f
+			}
+		}
 	}
 	m.parque = parque
+}
+
+// semear dá às fontes vigiadas que ainda não têm registo o prazo completo, a contar de agora.
+func (m *Memoria) semear(fontes []mensagens.Fonte, agora time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, f := range fontes {
+		e := m.espaco(f.EspacoID)
+		if _, existe := e.fontes[f.FonteID]; !existe {
+			e.fontes[f.FonteID] = &fonteMem{status: mensagens.SincSincronizado, ultimo: agora, semeada: true}
+		}
+	}
+}
+
+// sincronizacoes devolve uma cópia da sincronização de todas as fontes, ordenada por espaço e fonte.
+func (m *Memoria) sincronizacoes() []sincFonte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []sincFonte
+	for espacoID, e := range m.espacos {
+		for fonteID, f := range e.fontes {
+			out = append(out, sincFonte{espacoID: espacoID, fonteID: fonteID, status: f.status, ultimo: f.ultimo})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].espacoID != out[j].espacoID {
+			return out[i].espacoID < out[j].espacoID
+		}
+		return out[i].fonteID < out[j].fonteID
+	})
+	return out
+}
+
+// mudarSync muda a sincronização de uma fonte (depois de gravada no C9). Devolve se o sync_status do espaço mudou.
+func (m *Memoria) mudarSync(espacoID, fonteID string, status mensagens.SyncStatus) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.espaco(espacoID)
+	antes := piorSync(e.fontes)
+	f, existe := e.fontes[fonteID]
+	if !existe {
+		f = &fonteMem{}
+		e.fontes[fonteID] = f
+	}
+	f.status, f.semeada = status, false
+	return piorSync(e.fontes) != antes
 }
 
 // espaco devolve o espaço, criando-o DESCONHECIDO se ainda não existe. Chamado com o mutex bloqueado.
 func (m *Memoria) espaco(id string) *espacoMem {
 	e, ok := m.espacos[id]
 	if !ok {
-		e = &espacoMem{estado: mensagens.EspacoDesconhecido, fontes: map[string]mensagens.SyncStatus{}}
+		e = &espacoMem{estado: mensagens.EspacoDesconhecido, fontes: map[string]*fonteMem{}}
 		m.espacos[id] = e
 	}
 	return e
@@ -75,7 +150,17 @@ func (m *Memoria) aplicar(ev mensagens.EventoValidado, d Decisao) bool {
 	defer m.mu.Unlock()
 	e := m.espaco(ev.EspacoID)
 	syncAntes := piorSync(e.fontes)
-	e.fontes[ev.FonteID] = mensagens.SincSincronizado
+	f, existe := e.fontes[ev.FonteID]
+	if !existe {
+		f = &fonteMem{ultimo: ev.Timestamp}
+		e.fontes[ev.FonteID] = f
+	}
+	// O último evento nunca anda para trás (um evento fora de sequência não renova o prazo); numa fonte semeada,
+	// o instante semeado não era de um evento e é substituído.
+	if f.semeada || f.ultimo.Before(ev.Timestamp) {
+		f.ultimo = ev.Timestamp
+	}
+	f.status, f.semeada = mensagens.SincSincronizado, false
 	mudou := piorSync(e.fontes) != syncAntes
 	if d.Aplicado && d.EstadoNovo != nil {
 		id, em := ev.EventoID, ev.Timestamp
@@ -120,18 +205,26 @@ func (m *Memoria) mensagemParque(agora time.Time) mensagens.EstadoParqueMsg {
 }
 
 // piorSync é o sync_status de um espaço: o pior das suas fontes. Sem fontes conhecidas, INDISPONIVEL (como o C9).
-func piorSync(fontes map[string]mensagens.SyncStatus) mensagens.SyncStatus {
+func piorSync(fontes map[string]*fonteMem) mensagens.SyncStatus {
 	if len(fontes) == 0 {
 		return mensagens.SincIndisponivel
 	}
 	pior := mensagens.SincSincronizado
-	for _, s := range fontes {
-		switch {
-		case s == mensagens.SincIndisponivel:
-			return s
-		case s == mensagens.SincDesatualizado:
-			pior = s
+	for _, f := range fontes {
+		if gravidade(f.status) > gravidade(pior) {
+			pior = f.status
 		}
 	}
 	return pior
+}
+
+// gravidade ordena os estados de sincronização: INDISPONIVEL > DESATUALIZADO > SINCRONIZADO.
+func gravidade(s mensagens.SyncStatus) int {
+	switch s {
+	case mensagens.SincIndisponivel:
+		return 2
+	case mensagens.SincDesatualizado:
+		return 1
+	}
+	return 0
 }

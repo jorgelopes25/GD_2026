@@ -98,6 +98,26 @@ func (t *Topologia) TipoFonte(id string) mensagens.TipoFonte {
 	return t.fontes[id].TipoFonte
 }
 
+// Fonte devolve uma fonte da topologia.
+func (t *Topologia) Fonte(id string) (mensagens.Fonte, bool) {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	f, ok := t.fontes[id]
+	return f, ok
+}
+
+// Fontes devolve as fontes da topologia, ordenadas por identificador.
+func (t *Topologia) Fontes() []mensagens.Fonte {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	out := make([]mensagens.Fonte, 0, len(t.fontes))
+	for _, f := range t.fontes {
+		out = append(out, f)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].FonteID < out[j].FonteID })
+	return out
+}
+
 // Parque devolve o parque da topologia.
 func (t *Topologia) Parque() (mensagens.Parque, bool) {
 	t.mu.RLock()

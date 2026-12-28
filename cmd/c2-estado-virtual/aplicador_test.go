@@ -94,10 +94,26 @@ func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, re
 			c.espacos[ev.EspacoID] = mensagens.EstadoEspacoMsg{EspacoID: ev.EspacoID, Estado: *p.EstadoNovo, UltimoEventoID: &id, UltimoEventoEm: &em}
 		}
 		c.eventos[ev.EventoID] = true
-		c.sinc[ev.FonteID+"|"+ev.EspacoID] = acessobd.Sincronizacao{FonteID: ev.FonteID, EspacoID: ev.EspacoID, SyncStatus: mensagens.SincSincronizado}
+		chaveSinc := ev.FonteID + "|" + ev.EspacoID
+		em := ev.Timestamp
+		if antes := c.sinc[chaveSinc].UltimoEventoEm; antes != nil && antes.After(em) {
+			em = *antes
+		}
+		c.sinc[chaveSinc] = acessobd.Sincronizacao{FonteID: ev.FonteID, EspacoID: ev.EspacoID, UltimoEventoEm: &em, SyncStatus: mensagens.SincSincronizado}
 		if atual, existe := c.posicoes[p.Particao]; !existe || p.Posicao > atual {
 			c.posicoes[p.Particao] = p.Posicao
 		}
+	case "estado.atualizar_sincronizacao":
+		if c.falhar != nil {
+			err := c.falhar
+			c.falhar = nil
+			return err
+		}
+		var p acessobd.SincronizacaoParams
+		json.Unmarshal(bruto, &p)
+		linha := c.sinc[p.FonteID+"|"+p.EspacoID]
+		linha.FonteID, linha.EspacoID, linha.SyncStatus = p.FonteID, p.EspacoID, p.SyncStatus
+		c.sinc[p.FonteID+"|"+p.EspacoID] = linha
 	case "estado.limpar_projecao":
 		var p acessobd.LimparProjecaoParams
 		json.Unmarshal(bruto, &p)
