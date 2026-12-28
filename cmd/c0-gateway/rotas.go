@@ -27,7 +27,7 @@ type Comandos interface {
 // Dependencias são as peças que as rotas usam. Os testes trocam o Comandos por um falso.
 type Dependencias struct {
 	Comandos       Comandos
-	Projecoes      Projecoes
+	Projecoes      LeitorProjecoes
 	Difusor        *Difusor
 	Relogio        relogio.Relogio
 	Log            *slog.Logger

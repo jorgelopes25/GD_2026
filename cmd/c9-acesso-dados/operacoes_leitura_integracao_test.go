@@ -16,10 +16,10 @@ func TestAplicarProjecoesECarregarERemover(t *testing.T) {
 	e, _ := prepararT17(t)
 	chave := prefixoT17 + "ALR-1"
 	esperarSucesso(t, chamar(t, e, "leitura.aplicar_projecoes", acessobd.AplicarProjecoesParams{
-		Projecoes: []acessobd.Projecao{{Tipo: "alerta", Chave: chave, Dados: json.RawMessage(`{"x":1}`), AtualizadoEm: instante}},
+		Projecoes: []acessobd.Projecao{{Tipo: "ALERTA", Chave: chave, Dados: json.RawMessage(`{"x":1}`), AtualizadoEm: instante}},
 		Posicoes:  []acessobd.PosicaoTopico{{Topico: prefixoT17 + "top", Particao: 0, Posicao: 7}},
 	}))
-	r := esperarSucesso(t, chamar(t, e, "leitura.carregar", acessobd.CarregarParams{Tipos: []string{"alerta"}}))
+	r := esperarSucesso(t, chamar(t, e, "leitura.carregar", acessobd.CarregarParams{Tipos: []string{"ALERTA"}}))
 	var c acessobd.CarregarResultado
 	json.Unmarshal(r.Dados, &c)
 	if !contemProjecao(c, chave) {
@@ -27,8 +27,8 @@ func TestAplicarProjecoesECarregarERemover(t *testing.T) {
 	}
 
 	esperarSucesso(t, chamar(t, e, "leitura.aplicar_projecoes", acessobd.AplicarProjecoesParams{
-		Projecoes: []acessobd.Projecao{{Tipo: "alerta", Chave: chave, Remover: true, AtualizadoEm: instante}}}))
-	r = esperarSucesso(t, chamar(t, e, "leitura.carregar", acessobd.CarregarParams{Tipos: []string{"alerta"}}))
+		Projecoes: []acessobd.Projecao{{Tipo: "ALERTA", Chave: chave, Remover: true, AtualizadoEm: instante}}}))
+	r = esperarSucesso(t, chamar(t, e, "leitura.carregar", acessobd.CarregarParams{Tipos: []string{"ALERTA"}}))
 	json.Unmarshal(r.Dados, &c)
 	if contemProjecao(c, chave) {
 		t.Fatal("a projeção removida continua a aparecer")

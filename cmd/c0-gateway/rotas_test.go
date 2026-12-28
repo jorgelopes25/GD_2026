@@ -59,7 +59,7 @@ type projecoesFalsas map[string][]json.RawMessage
 
 func (p projecoesFalsas) Lista(tipo string) []json.RawMessage { return p[tipo] }
 
-func depsTeste(f *comandosFalsos, p Projecoes) *Dependencias {
+func depsTeste(f *comandosFalsos, p LeitorProjecoes) *Dependencias {
 	if p == nil {
 		p = projecoesVazias{}
 	}

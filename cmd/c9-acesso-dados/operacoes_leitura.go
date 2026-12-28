@@ -10,9 +10,10 @@ import (
 )
 
 // tiposProjecao são os tipos de projeção que o C0 guarda. Qualquer outro é ErrValidacao.
+// São os da T24 e do comentário de leitura.projecao (14_leitura_extra.sql).
 var tiposProjecao = map[string]bool{
-	"estado_espaco": true, "estado_parque": true, "previsao": true, "alerta": true,
-	"indicador": true, "alocacao": true, "topologia": true, "sincronizacao": true,
+	"ESPACO": true, "PARQUE": true, "CONFIGURACAO": true, "ATRIBUICAO": true,
+	"ALERTA": true, "PREVISAO": true, "INDICADOR": true, "SIMULACAO": true,
 }
 
 // Operações do C0 sobre o esquema leitura: projeções, posições, utilizadores, sessões e auditoria.
