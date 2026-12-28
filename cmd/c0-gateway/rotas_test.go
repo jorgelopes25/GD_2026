@@ -90,7 +90,7 @@ func TestEstaticosESaudeComCabecalhosDeSeguranca(t *testing.T) {
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "TwinPark") {
 		t.Fatalf("GET / = %d", w.Code)
 	}
-	if pedir(t, h, http.MethodGet, "/css/app.css", "").Code != http.StatusOK {
+	if pedir(t, h, http.MethodGet, "/css/estilo.css", "").Code != http.StatusOK {
 		t.Fatal("o CSS não é servido")
 	}
 	s := pedir(t, h, http.MethodGet, "/saude", "")
@@ -250,6 +250,32 @@ func TestProjecoesFiltramPorEstadoECondutor(t *testing.T) {
 	}
 	if w := pedir(t, h, http.MethodGet, "/api/previsoes", ""); w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != "[]" {
 		t.Fatalf("lista vazia devia ser []: %s", w.Body.String())
+	}
+}
+
+// Depois de uma realocação confirmada, o condutor segue a nova (ATIVA) e não a original (REALOCADA), mesmo que a
+// original venha primeiro na ordem das chaves; uma proposta por decidir nunca aparece ao condutor.
+func TestCondutorSegueAAtribuicaoEmVigor(t *testing.T) {
+	proj := projecoesFalsas{
+		"ATRIBUICAO": {
+			json.RawMessage(`{"atribuicao_id":"A1","servico_id":"S011","espaco_id":"CAIS03","estado":"REALOCADA","inicio_previsto":"2026-12-28T10:42:00Z"}`),
+			json.RawMessage(`{"atribuicao_id":"A2","servico_id":"S011","espaco_id":"CAIS04","estado":"ATIVA","inicio_previsto":"2026-12-28T10:42:00Z"}`),
+			json.RawMessage(`{"atribuicao_id":"A3","servico_id":"S012","espaco_id":"CAIS05","estado":"ATIVA","inicio_previsto":"2026-12-28T11:00:00Z"}`),
+			json.RawMessage(`{"atribuicao_id":"A4","servico_id":"S012","espaco_id":"CAIS06","estado":"PROPOSTA","inicio_previsto":"2026-12-28T11:00:00Z"}`),
+			json.RawMessage(`{"atribuicao_id":"A5","servico_id":"S013","espaco_id":"CAIS07","estado":"PROPOSTA","inicio_previsto":"2026-12-28T11:00:00Z"}`),
+			json.RawMessage(`{"atribuicao_id":"A6","servico_id":"S014","espaco_id":"CAIS08","estado":"ATIVA","inicio_previsto":"2026-12-28T12:00:00Z"}`),
+			json.RawMessage(`{"atribuicao_id":"A7","servico_id":"S014","espaco_id":"CAIS09","estado":"EM_CURSO","inicio_previsto":"2026-12-28T09:00:00Z"}`),
+		},
+	}
+	h := novoRouter(depsTeste(&comandosFalsos{}, proj))
+	for servico, esperado := range map[string]string{"S011": `"CAIS04"`, "S012": `"CAIS05"`, "S014": `"CAIS09"`} {
+		w := pedir(t, h, http.MethodGet, "/api/condutor/"+servico, "")
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), esperado) {
+			t.Errorf("condutor %s: %d %s (esperava %s)", servico, w.Code, w.Body.String(), esperado)
+		}
+	}
+	if w := pedir(t, h, http.MethodGet, "/api/condutor/S013", ""); w.Code != http.StatusNotFound {
+		t.Errorf("só com proposta devia ser 404: %d %s", w.Code, w.Body.String())
 	}
 }
 

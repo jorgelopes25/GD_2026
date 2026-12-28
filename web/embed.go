@@ -3,7 +3,7 @@ package web
 
 import "embed"
 
-// Ficheiros é a raiz da aplicação: index.html, css/ e js/.
+// Ficheiros é a raiz da aplicação: index.html (Gestor), condutor.html (ecrã do condutor), css/ e js/.
 //
-//go:embed index.html css js
+//go:embed index.html condutor.html favicon.svg css js
 var Ficheiros embed.FS

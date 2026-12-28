@@ -58,7 +58,12 @@ func novoRouter(d *Dependencias) http.Handler {
 	mux.HandleFunc("GET /saude", func(w http.ResponseWriter, r *http.Request) {
 		escreverDados(w, http.StatusOK, json.RawMessage(`{"estado":"pronto"}`))
 	})
-	mux.Handle("GET /", http.FileServer(http.FS(web.Ficheiros)))
+	// Os ficheiros embebidos não têm data: sem no-cache, um browser podia ficar com o JS de uma versão anterior.
+	estaticos := http.FileServer(http.FS(web.Ficheiros))
+	mux.Handle("GET /", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		estaticos.ServeHTTP(w, r)
+	}))
 
 	// Sessão.
 	mux.HandleFunc("POST /api/sessao", d.entrar)
