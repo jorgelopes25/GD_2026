@@ -162,7 +162,6 @@ services:
 
   c4-alocacao:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c4-alocacao } }
     environment:
       <<: *env-comum

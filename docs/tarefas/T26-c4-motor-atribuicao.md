@@ -28,7 +28,7 @@ type Espaco struct { ID string; Tipo mensagens.TipoEspaco; ComprimentoMax float6
 type Pedido struct { ServicoID string; TipoViatura mensagens.TipoViatura; Comprimento float64; Preferido string; Inicio, Fim time.Time }
 type Reserva struct { AtribuicaoID, EspacoID string; Inicio, Fim time.Time; Estado mensagens.EstadoAtribuicao }
 type Ocupacao struct { EspacoID string; Ocupado bool }
-const Margem = 5 * time.Minute     // folga entre reservas do mesmo cais
+const Margem = 3 * time.Minute     // folga entre reservas do mesmo cais (era 5m: ver nota abaixo)
 
 func Compativel(e Espaco, p Pedido) bool        // CAIS, ATIVO, tipo aceite, comprimento <= máximo
 func Livre(e Espaco, p Pedido, reservas []Reserva, agora time.Time, ocup map[string]bool) bool
@@ -39,6 +39,8 @@ func Escolher(p Pedido, espacos []Espaco, reservas []Reserva, ocup map[string]bo
 // 2) senão, entre os compatíveis e livres, o de menor (ComprimentoMax - Comprimento); empate → menor ID.
 ```
 Determinismo: ordena sempre por ID antes de iterar.
+
+> **Nota (2026-12-29):** com `Margem` = 5 min, o S011 não fica no CAIS03, porque no `cenarios/demo.json` a partida prevista de S010 (4 min) e a chegada de S011 (8 min) distam só 4 min. Sem isso, o conflito da demonstração não acontece. Passou a 3 min.
 
 ### Memória do C4
 - Topologia: `CarregarAteAoFim(configuracao)` e depois segue (fechar um cais tem efeito imediato: RNF09).
