@@ -121,6 +121,24 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 
 ---
 
+## D9 — Testes de integração (T36): desvios da especificação
+**Estado:** PROPOSTA
+**Contexto:** A especificação da T36 foi escrita antes de os serviços saírem do perfil `servicos` e antes de existir o C7. Alguns pontos não se aplicam tal como estão escritos.
+**Desvios:**
+- O script não usa `--profile servicos`: os serviços de produção já não têm perfil, e o C7 (que ainda o tem) não existe, por isso a construção falharia. Levanta `docker compose up -d` mais o `emulador-gateway` (o C8 precisa dele). O simulador é construído pelo script e arrancado pelo `TestDemo`.
+- Espera própria pelo `healthy` (180 s) em vez de `docker compose up --wait`: o `--wait` desiste ao primeiro reinício, e o C2 reinicia no arranque até o C3 publicar a topologia.
+- Sem `.env`, o script cria-o a partir do `.env.example` com `GESTOR_PALAVRA_PASSE` aleatória, porque o C0 recusa `mudar-isto`. Um `.env` existente não é alterado.
+- O «Compose de teste» é `teste/integracao/compose.teste.yaml`, junto ao `compose.yaml` por `COMPOSE_FILE`: `LIMIARES_SYNC=SENSOR_VAGA=45s/90s` (os heartbeats da demo são de 30 s) e as variáveis `RECONSTRUIR` e `CONFIRMAR_RECONSTRUCAO` do C2, para o `TestReconstrucao`.
+- `TestFimReservaComPresenca`: sem simulador não há escalas, por isso o teste publica a escala do serviço diretamente no tópico `escalas`, como faria o adaptador do C1.
+- `TestReinicioC2` usa `stop` e `start` em vez de `restart`, e envia eventos com o C2 parado. Assim prova a retoma e não apenas o reinício.
+- `TestDemo` chama `t.Parallel()`. Um teste paralelo só começa depois de todos os sequenciais, e o simulador mexe em lugares e cais ao acaso, por isso tem de correr no fim.
+- O `go test` tem `-timeout 25m` em vez de 15m. Só a demonstração demora cerca de 5 min de tempo real.
+- Na CI, o `pull_request` passa a reagir também a `labeled`. Sem isso, pôr a etiqueta `integracao` num PR não corria o job.
+**RNF afetados:** RNF02, RNF03, RNF06 (verificação).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
 ## Pressupostos assumidos até à decisão
 
 Até a equipa decidir estas entradas, todas as tarefas seguem a arquitetura que já está no repositório (secção 3 de `docs/tarefas/00-CONTEXTO-AGENTE.md`):

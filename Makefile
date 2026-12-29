@@ -33,7 +33,7 @@ lint: ## Verifica formatação (gofmt) e go vet
 test: ## Corre os testes com detetor de corridas
 	go test -race ./...
 
-test-integracao: ## Testes de integração ponta a ponta (script criado na T36)
+test-integracao: ## Testes de integração ponta a ponta (APAGA os volumes do Compose; ver scripts/test_integracao.sh)
 	@if [ -f scripts/test_integracao.sh ]; then bash scripts/test_integracao.sh; else echo "scripts/test_integracao.sh ainda não existe (T36)"; fi
 
 topicos: ## Lista os tópicos Kafka e as partições
