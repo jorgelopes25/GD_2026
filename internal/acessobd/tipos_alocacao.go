@@ -38,3 +38,19 @@ type ListarAtribuicoesParams struct {
 	Estados []mensagens.EstadoAtribuicao `json:"estados"`
 	Desde   *time.Time                   `json:"desde,omitempty"`
 }
+
+// ConfirmarRealocacaoParams confirma uma proposta de realocação: numa só transação, a proposta passa de PROPOSTA
+// a ATIVA (decidida pelo utilizador) e a original de ATIVA a REALOCADA. Se alguma não estiver no estado esperado,
+// nada muda e a resposta é CONFLITO.
+type ConfirmarRealocacaoParams struct {
+	PropostaID string    `json:"proposta_id"`
+	OriginalID string    `json:"original_id"`
+	Utilizador string    `json:"utilizador"`
+	Agora      time.Time `json:"agora"`
+}
+
+// RealocacaoConfirmada é a resposta de alocacao.confirmar_realocacao: as duas atribuições como ficaram.
+type RealocacaoConfirmada struct {
+	Proposta mensagens.Atribuicao `json:"proposta"`
+	Original mensagens.Atribuicao `json:"original"`
+}

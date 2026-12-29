@@ -12,6 +12,11 @@
 // A cada PERIODO_ALOCACAO (15 s), cada escala com chegada em [agora, agora+HORIZONTE_ALOCACAO] (30m; na demo
 // 10m) e sem atribuição em vigor recebe um cais (ATRIBUICAO) ou um aviso SEM_ESPACO (uma vez por serviço).
 //
+// T27: as mudanças de estado iniciam (EM_CURSO) e terminam (TERMINADA) as atribuições; o ciclo termina as reservas
+// cujo prazo passou com a viatura ainda no cais, deteta conflitos para as chegadas em HORIZONTE_CONFLITO (5m) e
+// propõe outro cais; o Gestor confirma ou rejeita com alocacao.confirmar_realocacao e alocacao.rejeitar_realocacao
+// (grupo c4-alocacao-comandos).
+//
 //	PORTA_SAUDE=8004 HORIZONTE_ALOCACAO=10m go run ./cmd/c4-alocacao
 package main
 
@@ -23,6 +28,7 @@ import (
 
 	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
 	"github.com/grupo4/pentagono-twinpark/internal/config"
+	"github.com/grupo4/pentagono-twinpark/internal/gestor"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
@@ -45,8 +51,9 @@ func main() {
 func correr(ctx context.Context, b *servico.Base) error {
 	periodo := config.Duracao("PERIODO_ALOCACAO", 15*time.Second)
 	horizonte := config.Duracao("HORIZONTE_ALOCACAO", 30*time.Minute)
-	if periodo <= 0 || horizonte <= 0 {
-		return fmt.Errorf("PERIODO_ALOCACAO e HORIZONTE_ALOCACAO têm de ser positivos")
+	horizonteConflito := config.Duracao("HORIZONTE_CONFLITO", 5*time.Minute)
+	if periodo <= 0 || horizonte <= 0 || horizonteConflito <= 0 {
+		return fmt.Errorf("PERIODO_ALOCACAO, HORIZONTE_ALOCACAO e HORIZONTE_CONFLITO têm de ser positivos")
 	}
 
 	kcfg := kafka.Config{Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio}
@@ -68,6 +75,8 @@ func correr(ctx context.Context, b *servico.Base) error {
 	defer bd.Fechar()
 
 	mem := NovaMemoria()
+	alocador := NovoAlocador(mem, bd, prod, b.Relogio, b.Log, b.Metricas, horizonte)
+	alocador.horizonteConflito = horizonteConflito
 	partes := map[string]func(context.Context) error{}
 	avisar := func(m kafka.Mensagem, err error) {
 		if err != nil {
@@ -109,9 +118,13 @@ func correr(ctx context.Context, b *servico.Base) error {
 	}
 	mem.CarregarEstados(estados)
 	partes["estado"] = func(ctx context.Context) error {
-		return consEstado.Executar(ctx, func(_ context.Context, m kafka.Mensagem) error {
-			avisar(m, mem.AplicarEstado(m.Envelope))
-			return nil
+		// Cada mudança de estado pode iniciar ou terminar uma atribuição; uma falha do C9 repete a mensagem.
+		return consEstado.Executar(ctx, func(ctx context.Context, m kafka.Mensagem) error {
+			if _, _, err := estadoDe(m.Envelope); err != nil {
+				avisar(m, err)
+				return kafka.ErrDescartar
+			}
+			return alocador.ReagirEstado(ctx, m.Envelope)
 		})
 	}
 
@@ -152,12 +165,14 @@ func correr(ctx context.Context, b *servico.Base) error {
 		mem.GuardarAtribuicao(a)
 	}
 
-	alocador := NovoAlocador(mem, bd, prod, b.Relogio, b.Log, b.Metricas, horizonte)
 	partes["atribuicao"] = func(ctx context.Context) error { return alocador.Executar(ctx, periodo) }
+	partes["comandos"] = func(ctx context.Context) error {
+		return gestor.Servir(ctx, kcfg, grupoComandos, prefixoComandos, alocador.tratadores())
+	}
 
 	nEsp, nEsc, nAtr := mem.Resumo()
 	b.Log.Info("C4 pronto", "espacos", nEsp, "escalas", nEsc, "atribuicoes_em_vigor", nAtr,
-		"periodo", periodo.String(), "horizonte", horizonte.String())
+		"periodo", periodo.String(), "horizonte", horizonte.String(), "horizonte_conflito", horizonteConflito.String())
 	b.MarcarPronto()
 	return servico.CorrerPartes(ctx, partes)
 }

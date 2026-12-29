@@ -20,6 +20,7 @@ const Margem = 3 * time.Minute
 type Espaco struct {
 	ID             string
 	Tipo           mensagens.TipoEspaco
+	Zona           string
 	ComprimentoMax float64
 	Tipos          []mensagens.TipoViatura
 	Operacional    mensagens.EstadoOperacional
@@ -49,7 +50,7 @@ type Ocupacao struct {
 
 // EspacoDe converte um espaço da configuração para o modelo da escolha.
 func EspacoDe(e mensagens.Espaco) Espaco {
-	r := Espaco{ID: e.EspacoID, Tipo: e.Tipo, Tipos: e.TiposViatura, Operacional: e.EstadoOperacional}
+	r := Espaco{ID: e.EspacoID, Tipo: e.Tipo, Zona: e.Zona, Tipos: e.TiposViatura, Operacional: e.EstadoOperacional}
 	if e.ComprimentoMaxM != nil {
 		r.ComprimentoMax = *e.ComprimentoMaxM
 	}

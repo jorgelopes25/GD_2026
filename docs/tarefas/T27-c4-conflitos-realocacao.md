@@ -23,6 +23,7 @@ cmd/c4-alocacao/comandos.go                  alocacao.* via gestor.Servir
 - Espaço passa a `OCUPADO` e existe atribuição `ATIVA` nesse espaço com `inicio_previsto - TOLERANCIA_CHEGADA <= agora <= fim_previsto` (tolerância 15m) → `EM_CURSO`, `ocupado_desde = agora`; publica `INICIO`.
 - Espaço passa a `LIVRE` e existe atribuição `EM_CURSO` nesse espaço → `TERMINADA`; publica `TERMINO`.
 - **Fim da reserva com presença física** (Tabela 4.5): no ciclo, atribuição `EM_CURSO` com `fim_previsto < agora` → `TERMINADA` com `motivo: "FIM_RESERVA_COM_PRESENCA"`; o espaço **continua ocupado** (o C4 nunca altera o estado físico); publica `TERMINO`.
+- **Reserva sem chegada** (acrescentado na implementação): no ciclo, atribuição `ATIVA` com `fim_previsto < agora` → `CANCELADA` com `motivo: "SEM_CHEGADA"`, `decidido_por: SISTEMA`; publica `DECISAO`. Sem isto, uma atribuição de um serviço que não apareceu ficava ATIVA para sempre e o serviço não voltava a receber cais.
 
 ### Deteção de conflitos (pura, no ciclo, depois da atribuição)
 ```go
@@ -34,12 +35,13 @@ func DetetarConflitos(agora time.Time, horizonte time.Duration, reservas []Reser
 
 ### Realocação
 Para cada conflito ainda sem proposta aberta:
-1. `Escolher(pedido de A, ..., excluir = {E} ∪ cais rejeitados para A nos últimos 10 min)`.
+1. `EscolherRealocacao(pedido de A, E, ..., excluir = cais rejeitados para A nos últimos 10 min)`: primeiro um cais equivalente a E (mesma zona, comprimento máximo e tipos de viatura), senão a regra de `Escolher`; E fica sempre excluído. Com `Escolher` sozinho a demo propunha o CAIS07 (13 m, menor folga) em vez do CAIS04 (igual ao CAIS03). O horizonte de conflito é `HORIZONTE_CONFLITO` (omissão 5m).
 2. Publica `EventoAlocacao{tipo: CONFLITO, espaco_id: E, servico_id, descricao: "CAIS03 ocupado para além do previsto; chegada de S011 às 10:42"}` (o C6 transforma-o em alerta).
 3. Encontrou E' → cria `Atribuicao{estado: PROPOSTA, espaco_id: E', substitui_id: A.id, decidido_por: "SISTEMA", motivo: "conflito em E"}`; publica `PROPOSTA_REALOCACAO`. Não encontrou → publica `SEM_ESPACO`.
 4. Se o conflito desaparecer antes da decisão (E ficou livre), a proposta passa a `CANCELADA` com `motivo: "conflito resolvido"` e publica `DECISAO`.
 
-### Comandos do Gestor (`gestor.Servir`, grupo `c4-alocacao`, prefixo `alocacao.`)
+### Comandos do Gestor (`gestor.Servir`, grupo `c4-alocacao-comandos`, prefixo `alocacao.`)
+> Grupo próprio, separado do grupo `c4-alocacao` das escalas, para que os rebalanceamentos de um consumidor não mexam no outro.
 | Comando | Efeito |
 |---|---|
 | `alocacao.confirmar_realocacao{atribuicao_id}` | numa sequência: proposta PROPOSTA→ATIVA (`decidido_por` = utilizador, `decidido_em`), original ATIVA→REALOCADA; publica `DECISAO` com as duas. Proposta já não PROPOSTA → `CONFLITO`. |

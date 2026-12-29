@@ -22,13 +22,20 @@ type Memoria struct {
 	ocupados  map[string]bool
 	escalas   map[string]mensagens.Escala     // servico_id → última versão
 	atrib     map[string]mensagens.Atribuicao // atribuicao_id → atribuição em vigor (PROPOSTA, ATIVA, EM_CURSO)
-	semEspaco map[string]bool                 // serviços para os quais já se publicou SEM_ESPACO
+	semEspaco map[string]bool                 // serviços (ou "realocacao:<id>") para os quais já se publicou SEM_ESPACO
+
+	alteradoEm map[string]time.Time            // espaço → instante do último estado aplicado (os mais antigos são ignorados)
+	alemPrazo  map[string]bool                 // espaços com uma viatura que ficou para além do fim da reserva
+	rejeitados map[string]map[string]time.Time // atribuição original → cais rejeitado → quando
+	avisados   map[string]bool                 // atribuições originais cujo CONFLITO já foi publicado
 }
 
 // NovaMemoria cria uma memória vazia.
 func NovaMemoria() *Memoria {
 	return &Memoria{espacos: map[string]alocacao.Espaco{}, versoes: map[string]int{}, ocupados: map[string]bool{},
-		escalas: map[string]mensagens.Escala{}, atrib: map[string]mensagens.Atribuicao{}, semEspaco: map[string]bool{}}
+		escalas: map[string]mensagens.Escala{}, atrib: map[string]mensagens.Atribuicao{}, semEspaco: map[string]bool{},
+		alteradoEm: map[string]time.Time{}, alemPrazo: map[string]bool{}, rejeitados: map[string]map[string]time.Time{},
+		avisados: map[string]bool{}}
 }
 
 // AplicarConfiguracao acompanha os espaços da topologia. Versões antigas são ignoradas. Fechar um cais tem efeito
@@ -60,26 +67,55 @@ func (m *Memoria) AplicarConfiguracao(env mensagens.Envelope) error {
 	return nil
 }
 
-// AplicarEstado guarda se cada espaço está ocupado. O estado do parque é ignorado.
+// AplicarEstado guarda se cada espaço está ocupado (sem reagir: o C4 reage pelo Alocador.ReagirEstado).
 func (m *Memoria) AplicarEstado(env mensagens.Envelope) error {
-	if env.Tipo != mensagens.TipoEstadoEspaco {
-		return nil
-	}
-	var e mensagens.EstadoEspacoMsg
-	if err := mensagens.Desembrulhar(env, mensagens.TipoEstadoEspaco, &e); err != nil {
+	e, ok, err := estadoDe(env)
+	if err != nil || !ok {
 		return err
 	}
 	m.CarregarEstados([]mensagens.EstadoEspacoMsg{e})
 	return nil
 }
 
-// CarregarEstados aplica uma lista de estados (a fotografia do C9 no arranque).
+// estadoDe lê um estado de espaço; ok é falso para o estado do parque, que o C4 ignora.
+func estadoDe(env mensagens.Envelope) (mensagens.EstadoEspacoMsg, bool, error) {
+	var e mensagens.EstadoEspacoMsg
+	if env.Tipo != mensagens.TipoEstadoEspaco {
+		return e, false, nil
+	}
+	if err := mensagens.Desembrulhar(env, mensagens.TipoEstadoEspaco, &e); err != nil {
+		return e, false, err
+	}
+	return e, true, nil
+}
+
+// CarregarEstados aplica uma lista de estados (a fotografia do C9 no arranque, ou um estado do tópico). Um estado
+// mais antigo do que o último aplicado a esse espaço é ignorado: o consumidor do tópico começa um pouco antes da
+// fotografia e não pode voltar atrás.
 func (m *Memoria) CarregarEstados(estados []mensagens.EstadoEspacoMsg) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, e := range estados {
+		if ultimo, ok := m.alteradoEm[e.EspacoID]; ok && e.AlteradoEm.Before(ultimo) {
+			continue
+		}
+		m.alteradoEm[e.EspacoID] = e.AlteradoEm
 		m.ocupados[e.EspacoID] = e.Estado == mensagens.EspacoOcupado
+		if e.Estado != mensagens.EspacoOcupado {
+			delete(m.alemPrazo, e.EspacoID)
+		}
 	}
+}
+
+// Transicao diz como o estado recebido muda o espaço: aceite é falso se for mais antigo do que o já aplicado;
+// antes e depois são "ocupado" antes e depois.
+func (m *Memoria) Transicao(e mensagens.EstadoEspacoMsg) (antes, depois, aceite bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if ultimo, ok := m.alteradoEm[e.EspacoID]; ok && e.AlteradoEm.Before(ultimo) {
+		return false, false, false
+	}
+	return m.ocupados[e.EspacoID], e.Estado == mensagens.EspacoOcupado, true
 }
 
 // AplicarEscala guarda a última versão da escala de um serviço. Uma escala nova ou alterada volta a permitir o
@@ -130,6 +166,102 @@ func (m *Memoria) MarcarSemEspaco(servico string) bool {
 	m.semEspaco[servico] = true
 	return true
 }
+
+// Atribuicao devolve uma atribuição em vigor.
+func (m *Memoria) Atribuicao(id string) (mensagens.Atribuicao, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.atrib[id]
+	return a, ok
+}
+
+// EmVigor devolve as atribuições em vigor, por início previsto e id.
+func (m *Memoria) EmVigor() []mensagens.Atribuicao {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]mensagens.Atribuicao, 0, len(m.atrib))
+	for _, a := range m.atrib {
+		out = append(out, a)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if !out[i].InicioPrevisto.Equal(out[j].InicioPrevisto) {
+			return out[i].InicioPrevisto.Before(out[j].InicioPrevisto)
+		}
+		return out[i].AtribuicaoID < out[j].AtribuicaoID
+	})
+	return out
+}
+
+// Escala devolve a escala de um serviço.
+func (m *Memoria) Escala(servico string) (mensagens.Escala, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.escalas[servico]
+	return e, ok
+}
+
+// MarcarAlemPrazo regista que a viatura de um espaço ficou para além do fim da reserva (só serve para a descrição
+// do conflito). Sai quando o espaço fica livre.
+func (m *Memoria) MarcarAlemPrazo(espaco string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ocupados[espaco] {
+		m.alemPrazo[espaco] = true
+	}
+}
+
+// AlemPrazo diz se o espaço está ocupado por uma viatura que ficou para além do fim da reserva.
+func (m *Memoria) AlemPrazo(espaco string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.alemPrazo[espaco]
+}
+
+// Rejeitar regista que o cais foi rejeitado para a atribuição original.
+func (m *Memoria) Rejeitar(original, espaco string, quando time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.rejeitados[original] == nil {
+		m.rejeitados[original] = map[string]time.Time{}
+	}
+	m.rejeitados[original][espaco] = quando
+}
+
+// Rejeitados devolve os cais rejeitados para a original há menos de janela (e esquece os mais antigos).
+func (m *Memoria) Rejeitados(original string, agora time.Time, janela time.Duration) map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]bool{}
+	for espaco, quando := range m.rejeitados[original] {
+		if agora.Sub(quando) < janela {
+			out[espaco] = true
+		} else {
+			delete(m.rejeitados[original], espaco)
+		}
+	}
+	return out
+}
+
+// MarcarAvisado devolve verdadeiro na primeira vez que o conflito de uma atribuição é avisado.
+func (m *Memoria) MarcarAvisado(original string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.avisados[original] {
+		return false
+	}
+	m.avisados[original] = true
+	return true
+}
+
+// EsquecerConflito volta a permitir avisos para uma atribuição cujo conflito desapareceu.
+func (m *Memoria) EsquecerConflito(original string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.avisados, original)
+	delete(m.semEspaco, chaveSemEspacoRealocacao(original))
+}
+
+func chaveSemEspacoRealocacao(original string) string { return "realocacao:" + original }
 
 // Fotografia é uma cópia do que o ciclo precisa, tirada de uma vez.
 type Fotografia struct {

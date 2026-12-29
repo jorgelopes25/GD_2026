@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,34 +21,102 @@ import (
 
 var t0 = time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
 
-// c9Falso guarda as escalas e as atribuições gravadas. falhar faz falhar a próxima gravação de atribuição.
+// c9Falso guarda as escalas e as atribuições e faz as mudanças de estado com verificação, como o C9.
+// falhar faz falhar a próxima operação de escrita de atribuições.
 type c9Falso struct {
 	mu          sync.Mutex
 	escalas     []mensagens.Escala
-	atribuicoes []mensagens.Atribuicao
+	atribuicoes []mensagens.Atribuicao // gravadas, pela ordem
+	porID       map[string]mensagens.Atribuicao
 	falhar      error
 }
 
-func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, _ any) error {
+func devolver(resultado, v any) error {
+	if resultado == nil {
+		return nil
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, resultado)
+}
+
+func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, resultado any) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if chave == "" {
 		return fmt.Errorf("%w: chave de ordenação vazia", acessobd.ErrInvalido)
 	}
+	if c.porID == nil {
+		c.porID = map[string]mensagens.Atribuicao{}
+	}
+	if operacao != "alocacao.gravar_escala" && c.falhar != nil {
+		err := c.falhar
+		c.falhar = nil
+		return err
+	}
 	switch operacao {
 	case "alocacao.gravar_escala":
 		c.escalas = append(c.escalas, params.(mensagens.Escala))
 	case "alocacao.gravar_atribuicao":
-		if c.falhar != nil {
-			err := c.falhar
-			c.falhar = nil
-			return err
+		a := params.(mensagens.Atribuicao)
+		if _, existe := c.porID[a.AtribuicaoID]; existe {
+			return acessobd.ErrDuplicado
 		}
-		c.atribuicoes = append(c.atribuicoes, params.(mensagens.Atribuicao))
+		c.atribuicoes = append(c.atribuicoes, a)
+		c.porID[a.AtribuicaoID] = a
+	case "alocacao.atualizar_atribuicao":
+		p := params.(acessobd.AtualizarAtribuicaoParams)
+		a, ok := c.porID[p.AtribuicaoID]
+		if !ok {
+			return acessobd.ErrNaoEncontrado
+		}
+		if a.Estado != p.EstadoEsperado {
+			return acessobd.ErrConflito
+		}
+		a.Estado = p.Estado
+		if p.OcupadoDesde != nil {
+			a.OcupadoDesde = p.OcupadoDesde
+		}
+		if p.Motivo != nil {
+			a.Motivo = *p.Motivo
+		}
+		if p.DecididoPor != nil {
+			a.DecididoPor = *p.DecididoPor
+		}
+		if p.DecididoEm != nil {
+			a.DecididoEm = *p.DecididoEm
+		}
+		c.porID[a.AtribuicaoID] = a
+		return devolver(resultado, a)
+	case "alocacao.confirmar_realocacao":
+		p := params.(acessobd.ConfirmarRealocacaoParams)
+		prop, orig := c.porID[p.PropostaID], c.porID[p.OriginalID]
+		if prop.Estado != mensagens.AtribuicaoProposta || orig.Estado != mensagens.AtribuicaoAtiva {
+			return acessobd.ErrConflito
+		}
+		prop.Estado, prop.DecididoPor, prop.DecididoEm = mensagens.AtribuicaoAtiva, p.Utilizador, p.Agora
+		orig.Estado = mensagens.AtribuicaoRealocada
+		c.porID[prop.AtribuicaoID], c.porID[orig.AtribuicaoID] = prop, orig
+		return devolver(resultado, acessobd.RealocacaoConfirmada{Proposta: prop, Original: orig})
+	case "alocacao.listar_atribuicoes":
+		var out []mensagens.Atribuicao
+		for _, a := range c.porID {
+			out = append(out, a)
+		}
+		return devolver(resultado, out)
 	default:
 		return fmt.Errorf("%w: operação inesperada %s", acessobd.ErrInvalido, operacao)
 	}
 	return nil
+}
+
+// estado devolve o estado atual de uma atribuição no C9 falso.
+func (c *c9Falso) estado(id string) mensagens.EstadoAtribuicao {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.porID[id].Estado
 }
 
 type publicacao struct {
@@ -294,6 +363,9 @@ func TestFalhaAGravarTentaNoCicloSeguinte(t *testing.T) {
 	}
 	if len(pub.feitas) != 0 {
 		t.Fatalf("publicou sem gravar: %+v", pub.feitas)
+	}
+	if len(c9.atribuicoes) != 0 {
+		t.Fatalf("gravou apesar da falha: %+v", c9.atribuicoes)
 	}
 	if err := a.Ciclo(context.Background()); err != nil {
 		t.Fatal(err)

@@ -17,6 +17,7 @@ func init() {
 	registar(Operacao{Nome: "alocacao.listar_escalas", Esquemas: []string{"alocacao"}, SoLeitura: true, Executar: listarEscalas})
 	registar(Operacao{Nome: "alocacao.gravar_atribuicao", Esquemas: []string{"alocacao"}, Executar: gravarAtribuicao})
 	registar(Operacao{Nome: "alocacao.atualizar_atribuicao", Esquemas: []string{"alocacao"}, Executar: atualizarAtribuicao})
+	registar(Operacao{Nome: "alocacao.confirmar_realocacao", Esquemas: []string{"alocacao"}, Executar: confirmarRealocacao})
 	registar(Operacao{Nome: "alocacao.listar_atribuicoes", Esquemas: []string{"alocacao"}, SoLeitura: true, Executar: listarAtribuicoes})
 }
 
@@ -167,6 +168,61 @@ func atualizarAtribuicao(ctx context.Context, tx *sql.Tx, params json.RawMessage
 		return nil, ErrConflito
 	}
 	return a, nil
+}
+
+// confirmarRealocacao faz as duas mudanças da confirmação na mesma transação, com verificação de estado (RNF06):
+// a proposta PROPOSTA → ATIVA e a original ATIVA → REALOCADA. Se uma delas já não estiver no estado esperado,
+// devolve ErrConflito e o executor desfaz a transação (nenhuma das duas muda).
+func confirmarRealocacao(ctx context.Context, tx *sql.Tx, params json.RawMessage) (any, error) {
+	var p acessobd.ConfirmarRealocacaoParams
+	if err := lerParams(params, &p); err != nil {
+		return nil, err
+	}
+	if !idValido(p.PropostaID) || !idValido(p.OriginalID) || p.PropostaID == p.OriginalID || !idValido(p.Utilizador) || p.Agora.IsZero() {
+		return nil, ErrValidacao
+	}
+	proposta, err := obterAtribuicao(ctx, tx, p.PropostaID)
+	if err != nil {
+		return nil, err
+	}
+	if proposta.SubstituiID == nil || *proposta.SubstituiID != p.OriginalID {
+		return nil, ErrValidacao // a proposta não substitui esta original
+	}
+	agora := p.Agora.UTC()
+	r, err := tx.ExecContext(ctx,
+		`UPDATE alocacao.atribuicao SET estado = 'ATIVA', decidido_por = ?, decidido_em = ?, atualizada_em = ?
+		  WHERE atribuicao_id = ? AND estado = 'PROPOSTA'`,
+		p.Utilizador, agora, agora, p.PropostaID)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		if err != nil {
+			return nil, err
+		}
+		return nil, ErrConflito
+	}
+	r, err = tx.ExecContext(ctx,
+		`UPDATE alocacao.atribuicao SET estado = 'REALOCADA', atualizada_em = ?
+		  WHERE atribuicao_id = ? AND estado = 'ATIVA'`,
+		agora, p.OriginalID)
+	if err != nil {
+		return nil, err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		if err != nil {
+			return nil, err
+		}
+		return nil, ErrConflito
+	}
+	var out acessobd.RealocacaoConfirmada
+	if out.Proposta, err = obterAtribuicao(ctx, tx, p.PropostaID); err != nil {
+		return nil, err
+	}
+	if out.Original, err = obterAtribuicao(ctx, tx, p.OriginalID); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 const colunasAtribuicao = `atribuicao_id, servico_id, espaco_id, inicio_previsto, fim_previsto, estado, motivo, substitui_id,

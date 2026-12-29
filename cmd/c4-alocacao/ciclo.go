@@ -55,6 +55,12 @@ type Alocador struct {
 	log       *slog.Logger
 	horizonte time.Duration
 
+	horizonteConflito time.Duration
+
+	// op serializa tudo o que muda atribuições: o ciclo, as reações ao estado e os comandos do Gestor. Cada um lê a
+	// memória, fala com o C9 e atualiza a memória sem que outro se meta pelo meio.
+	op sync.Mutex
+
 	mu          sync.Mutex
 	porPublicar []eventoPendente
 
@@ -69,7 +75,8 @@ type Alocador struct {
 func NovoAlocador(mem *Memoria, bd AcessoDados, pub Publicador, rel relogio.Relogio, log *slog.Logger, reg *metricas.Registo,
 	horizonte time.Duration) *Alocador {
 	return &Alocador{mem: mem, bd: bd, pub: pub, rel: rel, log: log.With("parte", "atribuicao"), horizonte: horizonte,
-		atribuicoes: reg.Contador("atribuicoes_criadas"), semEspaco: reg.Contador("avisos_sem_espaco"),
+		horizonteConflito: horizonte,
+		atribuicoes:       reg.Contador("atribuicoes_criadas"), semEspaco: reg.Contador("avisos_sem_espaco"),
 		falhasGravar: reg.Contador("falhas_gravar_atribuicao"), falhasPublicar: reg.Contador("falhas_publicar_alocacao"),
 		duracao: reg.Latencia("duracao_ciclo_alocacao")}
 }
@@ -90,21 +97,37 @@ func (a *Alocador) Executar(ctx context.Context, periodo time.Duration) error {
 	}
 }
 
-// Ciclo trata as chegadas pendentes por ordem de chegada prevista e depois de servico_id. As atribuições feitas
-// no próprio ciclo contam logo como reservas para as seguintes. Devolve o primeiro erro (o resto continua).
+// Ciclo faz, por esta ordem: republica os eventos que falharam; termina as reservas EM_CURSO cujo prazo passou
+// (T27); atribui cais às chegadas pendentes (T26); deteta conflitos e propõe realocações (T27). Devolve o
+// primeiro erro (o resto continua).
 func (a *Alocador) Ciclo(ctx context.Context) error {
+	a.op.Lock()
+	defer a.op.Unlock()
 	inicio := a.rel.Agora()
 	defer func() { a.duracao.Observar(a.rel.Agora().Sub(inicio)) }()
 	var primeiro error
 	guardar := func(err error) {
-		if primeiro == nil {
+		if err != nil && primeiro == nil {
 			primeiro = err
 		}
 	}
-	if err := a.republicar(ctx); err != nil {
-		guardar(err)
-	}
+	guardar(a.republicar(ctx))
+	guardar(a.terminarPorPrazo(ctx, inicio))
+	guardar(a.cancelarSemChegada(ctx, inicio))
+	guardar(a.atribuir(ctx, inicio))
+	guardar(a.realocar(ctx, inicio))
+	return primeiro
+}
 
+// atribuir trata as chegadas pendentes por ordem de chegada prevista e depois de servico_id. As atribuições feitas
+// aqui contam logo como reservas para as seguintes.
+func (a *Alocador) atribuir(ctx context.Context, inicio time.Time) error {
+	var primeiro error
+	guardar := func(err error) {
+		if err != nil && primeiro == nil {
+			primeiro = err
+		}
+	}
 	f := a.mem.Fotografar(inicio, a.horizonte)
 	reservas := f.Reservas
 	for _, s := range f.Pendentes {
@@ -116,9 +139,7 @@ func (a *Alocador) Ciclo(ctx context.Context) error {
 				ev := mensagens.EventoAlocacao{Tipo: mensagens.EventoAlocSemEspaco, ServicoID: s.ServicoID,
 					Descricao: descricaoSemEspaco(s), OcorridoEm: inicio}
 				a.log.Warn("sem cais para o serviço", "servico", s.ServicoID, "chegada", s.ChegadaPrevista)
-				if err := a.publicar(ctx, s.ServicoID, ev); err != nil {
-					guardar(err)
-				}
+				guardar(a.publicar(ctx, s.ServicoID, ev))
 			}
 			continue
 		}
@@ -141,11 +162,27 @@ func (a *Alocador) Ciclo(ctx context.Context) error {
 		a.log.Info("cais atribuído", "servico", s.ServicoID, "espaco", espaco, "motivo", motivo, "chegada", s.ChegadaPrevista)
 		ev := mensagens.EventoAlocacao{Tipo: mensagens.EventoAlocAtribuicao, Atribuicao: &atr, EspacoID: espaco,
 			ServicoID: s.ServicoID, Descricao: fmt.Sprintf("%s → %s (%s)", s.ServicoID, espaco, motivo), OcorridoEm: inicio}
-		if err := a.publicar(ctx, espaco, ev); err != nil {
-			guardar(err)
-		}
+		guardar(a.publicar(ctx, espaco, ev))
 	}
 	return primeiro
+}
+
+// publicarAtribuicao publica um evento sobre uma atribuição, com a chave do seu espaço.
+func (a *Alocador) publicarAtribuicao(ctx context.Context, tipo mensagens.TipoEventoAlocacao, atr mensagens.Atribuicao, descricao string, agora time.Time) error {
+	ev := mensagens.EventoAlocacao{Tipo: tipo, Atribuicao: &atr, EspacoID: atr.EspacoID, ServicoID: atr.ServicoID,
+		Descricao: descricao, OcorridoEm: agora}
+	return a.publicar(ctx, atr.EspacoID, ev)
+}
+
+// mudarEstado muda o estado de uma atribuição no C9 (com o estado esperado) e devolve-a como ficou, já guardada
+// em memória.
+func (a *Alocador) mudarEstado(ctx context.Context, p acessobd.AtualizarAtribuicaoParams) (mensagens.Atribuicao, error) {
+	var depois mensagens.Atribuicao
+	if err := a.bd.Executar(ctx, "alocacao.atualizar_atribuicao", chaveBD, p, &depois); err != nil {
+		return depois, fmt.Errorf("%s de %s para %s: %w", p.AtribuicaoID, p.EstadoEsperado, p.Estado, err)
+	}
+	a.mem.GuardarAtribuicao(depois)
+	return depois, nil
 }
 
 // publicar envia o evento; se falhar, fica na lista para o próximo ciclo (a decisão já está gravada no C9 e o
