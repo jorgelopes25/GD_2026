@@ -32,6 +32,11 @@ func Erro(codigo mensagens.CodigoResposta, mensagem string) mensagens.RespostaGe
 // sem resposta. Um comando com o prefixo mas sem tratador é INVALIDO. Um tratador que entra em pânico é
 // ERRO_INTERNO (registado no log). Devolve quando ctx termina.
 func Servir(ctx context.Context, cfg kafka.Config, grupo, prefixo string, tratadores map[string]TratadorComando) error {
+	return ServirPrefixos(ctx, cfg, grupo, []string{prefixo}, tratadores)
+}
+
+// ServirPrefixos é o Servir de um serviço que responde a vários prefixos (o C6: indicadores., regras., alertas.).
+func ServirPrefixos(ctx context.Context, cfg kafka.Config, grupo string, prefixos []string, tratadores map[string]TratadorComando) error {
 	log := cfg.Log
 	if log == nil {
 		log = slog.Default()
@@ -53,7 +58,7 @@ func Servir(ctx context.Context, cfg kafka.Config, grupo, prefixo string, tratad
 			log.Error("comando mal formado; descartado", "posicao", m.Posicao, "erro", err)
 			return kafka.ErrDescartar
 		}
-		resp, responder := despachar(ctx, prefixo, tratadores, cmd, log)
+		resp, responder := despachar(ctx, prefixos, tratadores, cmd, log)
 		if !responder {
 			return nil
 		}
@@ -68,8 +73,12 @@ func Servir(ctx context.Context, cfg kafka.Config, grupo, prefixo string, tratad
 
 // despachar decide a resposta a um comando. responder=false quando o comando não é deste serviço.
 // É a parte pura do Servir: sem Kafka, testável diretamente.
-func despachar(ctx context.Context, prefixo string, tratadores map[string]TratadorComando, cmd mensagens.ComandoGestor, log *slog.Logger) (resp mensagens.RespostaGestor, responder bool) {
-	if !strings.HasPrefix(cmd.Comando, prefixo) {
+func despachar(ctx context.Context, prefixos []string, tratadores map[string]TratadorComando, cmd mensagens.ComandoGestor, log *slog.Logger) (resp mensagens.RespostaGestor, responder bool) {
+	nosso := false
+	for _, p := range prefixos {
+		nosso = nosso || strings.HasPrefix(cmd.Comando, p)
+	}
+	if !nosso {
 		return mensagens.RespostaGestor{}, false
 	}
 	if err := cmd.Validar(); err != nil {

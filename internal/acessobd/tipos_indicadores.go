@@ -58,3 +58,47 @@ type AnomaliaRegistada struct {
 	PayloadOriginal json.RawMessage `json:"payload_original"`
 	DetetadoEm      time.Time       `json:"detetado_em"`
 }
+
+// Tipos de regra de alerta (indicadores.regra_alerta.tipo).
+const (
+	RegraLimiar = "LIMIAR" // compara um indicador com um limiar, durante duracao_s seguidos
+	RegraEvento = "EVENTO" // reage a uma mensagem (conflito, previsão, estado, anomalia)
+)
+
+// RegraAlerta é uma versão de uma regra de alerta (indicadores.regra_alerta). Uma regra nunca se altera: cada
+// gravação acrescenta a versão seguinte. Ambito nulo numa regra LIMIAR: todos os âmbitos do indicador.
+type RegraAlerta struct {
+	RegraID    string               `json:"regra_id"`
+	Versao     int                  `json:"versao"`
+	Nome       string               `json:"nome"`
+	Tipo       string               `json:"tipo"`
+	Metrica    string               `json:"metrica"`
+	Ambito     *string              `json:"ambito"`
+	Operador   *string              `json:"operador"`
+	Limiar     *float64             `json:"limiar"`
+	DuracaoS   int                  `json:"duracao_s"`
+	Severidade mensagens.Severidade `json:"severidade"`
+	Ativa      bool                 `json:"ativa"`
+	CriadaPor  string               `json:"criada_por"`
+	CriadaEm   time.Time            `json:"criada_em"`
+}
+
+// GravarRegraParams grava a versão seguinte de uma regra. VersaoEsperada é a versão que quem edita viu (0 para
+// uma regra nova): se entretanto outra foi gravada, a operação responde CONFLITO. Versao, CriadaPor e CriadaEm
+// da regra são preenchidos pela operação (CriadaPor e CriadaEm vêm de Utilizador e Agora).
+type GravarRegraParams struct {
+	Regra          RegraAlerta `json:"regra"`
+	VersaoEsperada int         `json:"versao_esperada"`
+	Utilizador     string      `json:"utilizador"`
+	Agora          time.Time   `json:"agora"`
+}
+
+// AtualizarAlertaParams muda o estado de um alerta, só se ainda estiver em DeEstado (senão CONFLITO; alerta que
+// não existe: NAO_ENCONTRADO). Em RECONHECIDO grava quem e quando; em RESOLVIDO, quando.
+type AtualizarAlertaParams struct {
+	AlertaID       string                 `json:"alerta_id"`
+	DeEstado       mensagens.EstadoAlerta `json:"de_estado"`
+	Estado         mensagens.EstadoAlerta `json:"estado"`
+	ReconhecidoPor *string                `json:"reconhecido_por,omitempty"`
+	Em             time.Time              `json:"em"`
+}

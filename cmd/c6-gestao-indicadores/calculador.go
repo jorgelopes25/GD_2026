@@ -33,6 +33,9 @@ type Calculador struct {
 	periodo time.Duration
 	duracao time.Duration // JANELA_INDICADORES
 
+	// aoCalcular, se existir, recebe os indicadores de cada ciclo (as regras LIMIAR da T32). Uma falha fica no log.
+	aoCalcular func(context.Context, []mensagens.Indicador) error
+
 	ciclos       *metricas.Contador
 	falhasGravar *metricas.Contador
 	publicados   *metricas.Contador
@@ -86,6 +89,11 @@ func (c *Calculador) Ciclo(ctx context.Context) error {
 			return fmt.Errorf("publicar %s|%s: %w", ind.Nome, ind.Ambito, err)
 		}
 		c.publicados.Inc()
+	}
+	if c.aoCalcular != nil {
+		if err := c.aoCalcular(ctx, inds); err != nil {
+			c.log.Warn("avaliação das regras de limiar falhou; repete no próximo ciclo", "erro", err)
+		}
 	}
 	c.ciclos.Inc()
 	c.tempoDeCiclo.Observar(c.rel.Agora().Sub(agora))

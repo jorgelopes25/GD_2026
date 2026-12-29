@@ -18,14 +18,14 @@ func cmd(nome string) mensagens.ComandoGestor {
 }
 
 func TestDespacharIgnoraComandosDeOutroPrefixo(t *testing.T) {
-	_, responder := despachar(context.Background(), "topologia.", map[string]TratadorComando{}, cmd("alocacao.x"), logSilencioso())
+	_, responder := despachar(context.Background(), []string{"topologia."}, map[string]TratadorComando{}, cmd("alocacao.x"), logSilencioso())
 	if responder {
 		t.Fatal("um comando de outro prefixo não tem resposta deste serviço")
 	}
 }
 
 func TestDespacharComandoSemTratadorEInvalido(t *testing.T) {
-	r, responder := despachar(context.Background(), "topologia.", map[string]TratadorComando{}, cmd("topologia.inexistente"), logSilencioso())
+	r, responder := despachar(context.Background(), []string{"topologia."}, map[string]TratadorComando{}, cmd("topologia.inexistente"), logSilencioso())
 	if !responder || r.Sucesso || r.Codigo != mensagens.CodigoInvalido {
 		t.Fatalf("resposta = %+v (responder %v); esperado INVALIDO", r, responder)
 	}
@@ -37,7 +37,7 @@ func TestDespacharUsaOTratadorECompoe(t *testing.T) {
 			return Ok(map[string]string{"quem": c.Utilizador})
 		},
 	}
-	r, responder := despachar(context.Background(), "topologia.", tratadores, cmd("topologia.ola"), logSilencioso())
+	r, responder := despachar(context.Background(), []string{"topologia."}, tratadores, cmd("topologia.ola"), logSilencioso())
 	if !responder || !r.Sucesso || r.Codigo != mensagens.CodigoOK {
 		t.Fatalf("resposta = %+v", r)
 	}
@@ -54,7 +54,7 @@ func TestDespacharPanicoViraErroInterno(t *testing.T) {
 			panic("boom")
 		},
 	}
-	r, responder := despachar(context.Background(), "topologia.", tratadores, cmd("topologia.rebenta"), logSilencioso())
+	r, responder := despachar(context.Background(), []string{"topologia."}, tratadores, cmd("topologia.rebenta"), logSilencioso())
 	if !responder || r.Sucesso || r.Codigo != mensagens.CodigoErroInterno {
 		t.Fatalf("resposta = %+v; esperado ERRO_INTERNO", r)
 	}
@@ -69,7 +69,7 @@ func TestDespacharComandoInvalidoNaoChegaAoTratador(t *testing.T) {
 		},
 	}
 	sem := mensagens.ComandoGestor{Comando: "topologia.x", Utilizador: ""}
-	r, _ := despachar(context.Background(), "topologia.", tratadores, sem, logSilencioso())
+	r, _ := despachar(context.Background(), []string{"topologia."}, tratadores, sem, logSilencioso())
 	if chamado || r.Codigo != mensagens.CodigoInvalido {
 		t.Fatal("um comando sem utilizador não pode chegar ao tratador")
 	}
@@ -85,4 +85,17 @@ func TestOkEErroPreenchemOsCampos(t *testing.T) {
 		t.Fatalf("Erro = %+v", e)
 	}
 	_ = errors.New // as funções auxiliares não devolvem erro Go
+}
+
+func TestDespacharComVariosPrefixos(t *testing.T) {
+	tratadores := map[string]TratadorComando{
+		"regras.listar": func(context.Context, mensagens.ComandoGestor) mensagens.RespostaGestor { return Ok(nil) },
+	}
+	prefixos := []string{"indicadores.", "regras.", "alertas."}
+	if r, responder := despachar(context.Background(), prefixos, tratadores, cmd("regras.listar"), logSilencioso()); !responder || !r.Sucesso {
+		t.Errorf("regras.listar: responder %v, %+v", responder, r)
+	}
+	if _, responder := despachar(context.Background(), prefixos, tratadores, cmd("alocacao.confirmar"), logSilencioso()); responder {
+		t.Error("um comando de outro serviço não tem resposta")
+	}
 }

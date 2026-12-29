@@ -22,11 +22,24 @@ type publicadoFalso struct {
 type produtorFalso struct {
 	mu         sync.Mutex
 	publicados []publicadoFalso
+	alertas    []mensagens.Alerta
+	falhar     int // as próximas n publicações falham
 }
 
 func (p *produtorFalso) Publicar(_ context.Context, topico, chave, tipo string, payload any, _ ...kafka.OpcaoPublicar) (mensagens.Envelope, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.falhar > 0 {
+		p.falhar--
+		return mensagens.Envelope{}, errors.New("broker indisponível")
+	}
+	if al, ok := payload.(mensagens.Alerta); ok {
+		if topico != mensagens.TopicoAlertas || tipo != mensagens.TipoAlerta || chave != al.AlertaID {
+			return mensagens.Envelope{}, errors.New("alerta publicado no sítio errado")
+		}
+		p.alertas = append(p.alertas, al)
+		return mensagens.Envelope{}, nil
+	}
 	ind, _ := payload.(mensagens.Indicador)
 	p.publicados = append(p.publicados, publicadoFalso{topico, chave, tipo, ind})
 	return mensagens.Envelope{}, nil

@@ -1,9 +1,12 @@
 // c6-gestao-indicadores regista as anomalias, calcula os indicadores, avalia as regras de alerta e trata as
-// exportações. Cada parte corre na sua goroutine; as tarefas seguintes acrescentam as suas (T32 alertas,
-// T34 exportação).
+// exportações. Cada parte corre na sua goroutine; a T34 acrescenta a exportação.
 //
 // Indicadores (T31): a cada PERIODO_INDICADORES (60s) calcula a utilização na JANELA_INDICADORES (60m) que
-// termina agora e compara-a com a janela anterior; grava o lote no C9 e publica cada valor em indicadores. Uma parte que falhe termina o serviço, e o Compose reinicia-o.
+// termina agora e compara-a com a janela anterior; grava o lote no C9 e publica cada valor em indicadores.
+//
+// Alertas (T32): regras versionadas no C9 (indicadores.regra_alerta). As LIMIAR avaliam-se no fim de cada ciclo
+// de indicadores; as EVENTO, ao chegar a mensagem (alocacoes, previsoes, estado, anomalias, escalas). Só há um
+// alerta aberto por (regra, referência); cada mudança grava-se no C9 e publica-se em alertas. Uma parte que falhe termina o serviço, e o Compose reinicia-o.
 //
 //	PORTA_SAUDE=8006 go run ./cmd/c6-gestao-indicadores
 package main
@@ -86,13 +89,26 @@ func correr(ctx context.Context, b *servico.Base) error {
 	calculador := NovoCalculador(janela, bd, prod, b.Relogio, b.Log, b.Metricas, periodo, duracao)
 	tratarSeguido := func(_ context.Context, m kafka.Mensagem) error { return tratar(m) }
 
+	// Alertas (T32): regras e alertas abertos do C9; regras LIMIAR no fim de cada ciclo de indicadores, regras
+	// EVENTO a partir de um grupo próprio (um grupo novo começa no fim dos tópicos).
+	alertas := NovosAlertas(bd, prod, b.Relogio, b.Log, b.Metricas)
+	if err := alertas.Carregar(ctx); err != nil {
+		return err
+	}
+	calculador.aoCalcular = alertas.AvaliarIndicadores
+	acontecimentos, err := kafka.NovoConsumidor(kcfg, topicosAlertas, kafka.ComGrupo(grupoAlertas), kafka.DesdeOFim())
+	if err != nil {
+		return err
+	}
+	defer acontecimentos.Fechar()
+
 	registo := NovoRegistoAnomalias(bd, b.Log, b.Metricas)
 	anomalias, err := kafka.NovoConsumidor(kcfg, []string{mensagens.TopicoAnomalias}, kafka.ComGrupo(grupoAnomalias))
 	if err != nil {
 		return err
 	}
 	defer anomalias.Fechar()
-	comandos := &Comandos{bd: bd, log: b.Log}
+	comandos := &Comandos{bd: bd, alertas: alertas, log: b.Log}
 
 	d := janela.Copia()
 	b.Log.Info("C6 pronto", "espacos", len(d.Espacos), "periodo", periodo.String(), "janela", duracao.String(),
@@ -103,8 +119,9 @@ func correr(ctx context.Context, b *servico.Base) error {
 		"configuracao": func(ctx context.Context) error { return seguirConfig.Executar(ctx, tratarSeguido) },
 		"janela":       func(ctx context.Context) error { return seguirFontes.Executar(ctx, tratarSeguido) },
 		"indicadores":  calculador.Executar,
+		"alertas":      func(ctx context.Context) error { return acontecimentos.Executar(ctx, alertas.Tratar) },
 		"comandos": func(ctx context.Context) error {
-			return gestor.Servir(ctx, kcfg, grupoComandos, prefixoComandos, comandos.tratadores())
+			return gestor.ServirPrefixos(ctx, kcfg, grupoComandos, prefixosComandos, comandos.tratadores())
 		},
 	})
 }

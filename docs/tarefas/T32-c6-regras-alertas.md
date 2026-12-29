@@ -46,6 +46,21 @@ cmd/c9-acesso-dados/operacoes_indicadores.go        (acrescentar)
 | `alertas.reconhecer{alerta_id}` | ATIVO → RECONHECIDO com utilizador e hora |
 | `indicadores.listar_anomalias` | T33 |
 
+### Notas da implementação (2026-12-29)
+- **Fontes dos acontecimentos:** um grupo próprio (`c6-alertas`) em `alocacoes`, `previsoes`, `estado`, `anomalias` e `escalas`. Um grupo novo começa no fim dos tópicos (`kafka.DesdeOFim` com `ComGrupo`, alteração em `internal/kafka`), para não reavaliar a história toda no primeiro arranque; depois de um reinício, continua onde ficou. Os alertas abertos e as regras vêm do C9 no arranque, por isso não se repetem.
+- **Vários prefixos:** `gestor.ServirPrefixos` (novo em `internal/gestor`; o `Servir` passa a chamá-lo com um só prefixo). O C6 responde a `indicadores.`, `regras.` e `alertas.`.
+- **Resoluções acrescentadas:**
+  - `CONFLITO_CAIS` também se resolve quando o cais fica LIVRE. Uma proposta cancelada porque "o conflito resolveu-se" publica a DECISAO sobre o cais proposto, e o alerta do cais em conflito ficava aberto.
+  - `SEM_ESPACO` resolve-se com a ATRIBUICAO, ou com a DECISAO que põe ATIVA uma atribuição desse serviço.
+  - `ESCALAS_INDISPONIVEIS` resolve-se com a próxima mensagem em `escalas`.
+- **Métricas EVENTO:** as anomalias com fonte dão `anomalia.<MOTIVO>.<fonte_id>`, com referência `FONTE:<fonte_id>`. Uma regra LIMIAR com `ambito` nulo vê todos os âmbitos do indicador; a referência fica igual ao âmbito.
+- **Regra desativada:** os seus alertas LIMIAR resolvem-se no ciclo seguinte. Os EVENTO ficam até à sua resolução, porque um acontecimento que resolve fecha os alertas de uma regra inativa.
+- **`regras.gravar`:** aceita `versao_esperada` ao lado da regra ou dentro dela (o C0 põe o corpo em `regra`). Numa regra nova é 0 por omissão. Editar (`PUT /api/regras/{id}`) exige-a, e uma versão desatualizada dá CONFLITO. `ativa` é verdadeira por omissão; `regra_id` tem 1 a 64 caracteres A-Z, 0-9 e `_`.
+- **Operações do C9:** ficam num ficheiro próprio, `operacoes_alertas.go`: `listar_regras`, `gravar_regra` (`FOR UPDATE` na versão), `gravar_alerta`, `atualizar_alerta` (só a partir do estado esperado: CONFLITO ou NAO_ENCONTRADO) e `listar_alertas_abertos`.
+- **O "desde quando" das regras LIMIAR** fica só em memória: depois de um reinício, a duração conta de novo.
+- **Mudanças por publicar:** uma mudança gravada no C9 cuja publicação falhou fica numa fila e publica-se antes da mensagem ou do ciclo seguintes.
+- **`15_regras_iniciais.sql`** começa com `SET NAMES utf8mb4`: sem isso, o cliente `mysql` gravava os nomes com acentos mal codificados.
+
 ## Testes
 Cada regra dispara no caso certo; duração mínima respeitada; sem duplicados; resolução automática; nova versão de regra usada no ciclo seguinte; reconhecer duas vezes → `CONFLITO`.
 

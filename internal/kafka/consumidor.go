@@ -88,7 +88,8 @@ func DesdeOInicio() OpcaoConsumidor {
 	return func(o *opcoesConsumidor) { o.modo = inicioNoInicio }
 }
 
-// DesdeOFim começa no fim de cada partição, sem grupo.
+// DesdeOFim começa no fim de cada partição. Com ComGrupo, só vale para um grupo ainda sem posições guardadas:
+// em vez de ler a história toda, começa no fim (um grupo que já guardou posições continua onde ficou).
 func DesdeOFim() OpcaoConsumidor {
 	return func(o *opcoesConsumidor) { o.modo = inicioNoFim }
 }
@@ -112,11 +113,15 @@ func NovoConsumidor(cfg Config, topicos []string, opcoes ...OpcaoConsumidor) (*C
 	}
 
 	if o.grupo != "" {
+		reposicao := kgo.NewOffset().AtStart()
+		if o.modo == inicioNoFim {
+			reposicao = kgo.NewOffset().AtEnd()
+		}
 		opts := append(cfg.opcoesBase(),
 			kgo.ConsumerGroup(o.grupo),
 			kgo.ConsumeTopics(topicos...),
 			kgo.DisableAutoCommit(),
-			kgo.ConsumeResetOffset(kgo.NewOffset().AtStart()),
+			kgo.ConsumeResetOffset(reposicao),
 		)
 		cl, err := kgo.NewClient(opts...)
 		if err != nil {

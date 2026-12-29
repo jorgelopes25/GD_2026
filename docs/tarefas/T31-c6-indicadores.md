@@ -48,6 +48,7 @@ Cada ciclo: `indicadores.gravar_indicadores` (lote, `INSERT ... ON DUPLICATE KEY
 - **Denominador da taxa:** todos os CAIS e LUGAR da topologia (os ACESSO ficam de fora), qualquer que seja o estado operacional.
 - **Realocação confirmada:** `DECISAO` cuja atribuição fica ATIVA com `substitui_id` preenchido. Rejeições, cancelamentos e a original REALOCADA não contam. As contagens são por identificador (`evento_id`, `atribuicao_id`, `anomalia_id`), por isso as reentregas e as republicações do C4 não contam duas vezes.
 - **Sem valor:** sem saídas na janela, `tempo_medio_permanencia` não se publica. Numa contagem, a janela anterior sem dados vale 0 (por exemplo, uma fonte que aparece agora), com `variacao_pct` nula.
+- **Limitação:** o C2 só publica `estado` quando o estado muda. Um espaço ocupado desde antes de `agora − 2×janela`, sem mensagens desde então, conta como livre até à próxima mudança.
 - **Falha a gravar:** fica no log e numa métrica, e os indicadores publicam-se na mesma (o painel e as regras da T32 usam o tópico).
 
 ## Testes

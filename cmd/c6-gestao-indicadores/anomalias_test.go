@@ -27,6 +27,9 @@ type c9Falso struct {
 	listado *acessobd.ListarAnomaliasParams
 	falhar  error
 	lotes   [][]mensagens.Indicador // indicadores.gravar_indicadores
+	regras  map[string][]acessobd.RegraAlerta
+	alertas map[string]mensagens.Alerta
+	ops     []string
 }
 
 func novoC9Falso() *c9Falso { return &c9Falso{linhas: map[string]acessobd.GravarAnomaliaParams{}} }
@@ -43,7 +46,64 @@ func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, re
 		return err
 	}
 	b, _ := json.Marshal(params)
+	c.ops = append(c.ops, operacao)
+	if c.regras == nil {
+		c.regras, c.alertas = map[string][]acessobd.RegraAlerta{}, map[string]mensagens.Alerta{}
+	}
+	devolver := func(v any) {
+		if resultado != nil {
+			saida, _ := json.Marshal(v)
+			json.Unmarshal(saida, resultado)
+		}
+	}
 	switch operacao {
+	case "indicadores.listar_regras":
+		var out []acessobd.RegraAlerta
+		for _, vs := range c.regras {
+			out = append(out, vs[len(vs)-1])
+		}
+		devolver(out)
+	case "indicadores.gravar_regra":
+		var p acessobd.GravarRegraParams
+		json.Unmarshal(b, &p)
+		if len(c.regras[p.Regra.RegraID]) != p.VersaoEsperada {
+			return acessobd.ErrConflito
+		}
+		r := p.Regra
+		r.Versao, r.CriadaPor, r.CriadaEm = p.VersaoEsperada+1, p.Utilizador, p.Agora
+		c.regras[r.RegraID] = append(c.regras[r.RegraID], r)
+		devolver(r)
+	case "indicadores.gravar_alerta":
+		var a mensagens.Alerta
+		json.Unmarshal(b, &a)
+		if a.Validar() != nil {
+			return acessobd.ErrInvalido
+		}
+		if _, existe := c.alertas[a.AlertaID]; existe {
+			return acessobd.ErrDuplicado
+		}
+		c.alertas[a.AlertaID] = a
+	case "indicadores.atualizar_alerta":
+		var p acessobd.AtualizarAlertaParams
+		json.Unmarshal(b, &p)
+		a, existe := c.alertas[p.AlertaID]
+		if !existe {
+			return acessobd.ErrNaoEncontrado
+		}
+		if a.Estado != p.DeEstado {
+			return acessobd.ErrConflito
+		}
+		a.Estado, a.AlteradoEm = p.Estado, p.Em
+		c.alertas[p.AlertaID] = a
+		devolver(a)
+	case "indicadores.listar_alertas_abertos":
+		var out []mensagens.Alerta
+		for _, a := range c.alertas {
+			if a.Estado != mensagens.AlertaResolvido {
+				out = append(out, a)
+			}
+		}
+		devolver(out)
 	case "indicadores.gravar_anomalia":
 		var p acessobd.GravarAnomaliaParams
 		json.Unmarshal(b, &p)
