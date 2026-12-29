@@ -11,3 +11,6 @@ Tiradas com o Chrome headless sobre a stack local (C9, C3, C1, C2, C5, C6, simul
 - `t25-simulacao.png` mostra a aba preparada para a T35. Sem o C7, a lista de cenários indica que o serviço não está disponível.
 - `t25-condutor.png` mostra o ecrã do condutor de S011, que ainda não tem atribuição.
 - `t25-login.png` mostra o ecrã de login, com `/api/eu` a responder 401 por intercepção no browser.
+
+## T29
+- `t29-paineis.png`: página do emulador do gateway (`http://localhost:8095/`) durante o cenário demo, depois de o Gestor confirmar a realocação: SINAL-CAIS04 ATRIBUIDO S011 e SINAL-CAIS03 OCUPADO (o S010 ainda lá está).

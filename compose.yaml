@@ -205,7 +205,6 @@ services:
 
   c8-atuacao:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c8-atuacao } }
     environment:
       <<: *env-comum
@@ -248,6 +247,7 @@ services:
       PORTA_HTTP: "8095"
       FALHA_PCT: "5"
       ATRASO_MS: "200"
+      SEMENTE: "1"
 
 volumes:
   dados-kafka:

@@ -36,6 +36,12 @@ cmd/emulador-gateway/pagina.go           HTML simples
 - `GET /` → página HTML com uma tabela dos painéis (ID, estado, texto, versão, hora), com cor por estado e `<meta http-equiv="refresh" content="2">`.
 - `GET /paineis` → JSON.
 
+### Notas da implementação (2026-12-29)
+- **Versão igual à aplicada:** em vez de a ignorar, o C8 volta a publicar a confirmação dessa versão, sem reenviar ao painel. O C4 republica um comando quando não viu a confirmação (T28); assim o comando fica CONFIRMADO em vez de expirar e ser pedido de novo. Versões menores continuam ignoradas.
+- **Atuadores não SINALIZACAO:** `ElementoConfiguracao.Atuador()` já os recusa, por isso nunca entram na memória do C8 e a guarda trata-os como desconhecidos.
+- **URL:** o id do atuador entra no caminho com `url.PathEscape`, e só depois de a guarda o aceitar; o anfitrião vem só de `URL_EMULADOR`.
+- **Página do emulador:** CSP `default-src 'none'; style-src 'unsafe-inline'` (só HTML e um `<style>`, sem scripts).
+
 ## Testes
 Guarda: `CANCELA-N` → recusado; atuador inativo → recusado; `SINAL-CAIS03` → permitido. Envio contra o emulador em `httptest`: sucesso, 503 e nova tentativa, timeout.
 
