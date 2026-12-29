@@ -52,6 +52,9 @@ func (a *Alocador) ReagirEstado(ctx context.Context, env mensagens.Envelope) err
 		}
 	}
 	a.mem.CarregarEstados([]mensagens.EstadoEspacoMsg{e})
+	if antes != depois {
+		a.sinalizarDepois(ctx)
+	}
 	return nil
 }
 

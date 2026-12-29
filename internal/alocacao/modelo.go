@@ -38,6 +38,7 @@ type Pedido struct {
 // Reserva é uma atribuição existente de um cais num período.
 type Reserva struct {
 	AtribuicaoID, EspacoID string
+	ServicoID              string
 	Inicio, Fim            time.Time
 	Estado                 mensagens.EstadoAtribuicao
 }
@@ -69,7 +70,7 @@ func PedidoDe(s mensagens.Escala) Pedido {
 
 // ReservaDe converte uma atribuição numa reserva.
 func ReservaDe(a mensagens.Atribuicao) Reserva {
-	return Reserva{AtribuicaoID: a.AtribuicaoID, EspacoID: a.EspacoID, Inicio: a.InicioPrevisto, Fim: a.FimPrevisto, Estado: a.Estado}
+	return Reserva{AtribuicaoID: a.AtribuicaoID, EspacoID: a.EspacoID, ServicoID: a.ServicoID, Inicio: a.InicioPrevisto, Fim: a.FimPrevisto, Estado: a.Estado}
 }
 
 // EmVigor diz se a reserva conta para a ocupação futura do cais: PROPOSTA, ATIVA ou EM_CURSO.

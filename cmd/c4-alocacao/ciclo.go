@@ -57,6 +57,9 @@ type Alocador struct {
 
 	horizonteConflito time.Duration
 
+	// sinal emite os comandos aos painéis (T28); nil com SINALIZACAO_ATIVA=false.
+	sinal *Sinalizacao
+
 	// op serializa tudo o que muda atribuições: o ciclo, as reações ao estado e os comandos do Gestor. Cada um lê a
 	// memória, fala com o C9 e atualiza a memória sem que outro se meta pelo meio.
 	op sync.Mutex
@@ -116,7 +119,24 @@ func (a *Alocador) Ciclo(ctx context.Context) error {
 	guardar(a.cancelarSemChegada(ctx, inicio))
 	guardar(a.atribuir(ctx, inicio))
 	guardar(a.realocar(ctx, inicio))
+	guardar(a.sinalizar(ctx, inicio))
 	return primeiro
+}
+
+// sinalizar atualiza os painéis com o que está em memória (só com a sinalização ativa).
+func (a *Alocador) sinalizar(ctx context.Context, agora time.Time) error {
+	if a.sinal == nil {
+		return nil
+	}
+	return a.sinal.Atualizar(ctx, a.mem, agora, a.horizonte, a.horizonteConflito)
+}
+
+// sinalizarDepois é o sinalizar das reações e dos comandos: uma falha não desfaz o que já foi decidido; o ciclo
+// seguinte volta a tentar.
+func (a *Alocador) sinalizarDepois(ctx context.Context) {
+	if err := a.sinalizar(ctx, a.rel.Agora()); err != nil {
+		a.log.Warn("sinalização por atualizar; o ciclo seguinte tenta de novo", "erro", err)
+	}
 }
 
 // atribuir trata as chegadas pendentes por ordem de chegada prevista e depois de servico_id. As atribuições feitas

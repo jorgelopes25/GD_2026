@@ -28,6 +28,9 @@ type Memoria struct {
 	alemPrazo  map[string]bool                 // espaços com uma viatura que ficou para além do fim da reserva
 	rejeitados map[string]map[string]time.Time // atribuição original → cais rejeitado → quando
 	avisados   map[string]bool                 // atribuições originais cujo CONFLITO já foi publicado
+
+	atuadores      map[string]mensagens.Atuador // atuador_id → painel de sinalização (T28)
+	versoesAtuador map[string]int
 }
 
 // NovaMemoria cria uma memória vazia.
@@ -35,7 +38,7 @@ func NovaMemoria() *Memoria {
 	return &Memoria{espacos: map[string]alocacao.Espaco{}, versoes: map[string]int{}, ocupados: map[string]bool{},
 		escalas: map[string]mensagens.Escala{}, atrib: map[string]mensagens.Atribuicao{}, semEspaco: map[string]bool{},
 		alteradoEm: map[string]time.Time{}, alemPrazo: map[string]bool{}, rejeitados: map[string]map[string]time.Time{},
-		avisados: map[string]bool{}}
+		avisados: map[string]bool{}, atuadores: map[string]mensagens.Atuador{}, versoesAtuador: map[string]int{}}
 }
 
 // AplicarConfiguracao acompanha os espaços da topologia. Versões antigas são ignoradas. Fechar um cais tem efeito
@@ -44,6 +47,9 @@ func (m *Memoria) AplicarConfiguracao(env mensagens.Envelope) error {
 	var e mensagens.ElementoConfiguracao
 	if err := mensagens.Desembrulhar(env, mensagens.TipoElementoConfiguracao, &e); err != nil {
 		return err
+	}
+	if e.Tipo == mensagens.ElementoAtuador {
+		return m.aplicarAtuador(e)
 	}
 	if e.Tipo != mensagens.ElementoEspaco {
 		return nil
@@ -65,6 +71,44 @@ func (m *Memoria) AplicarConfiguracao(env mensagens.Envelope) error {
 	}
 	m.espacos[esp.EspacoID] = alocacao.EspacoDe(esp)
 	return nil
+}
+
+// aplicarAtuador acompanha os painéis de sinalização (só SINALIZACAO: Atuador.Validar recusa os outros, RNF12).
+func (m *Memoria) aplicarAtuador(e mensagens.ElementoConfiguracao) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if v, ok := m.versoesAtuador[e.ID]; ok && e.Versao <= v {
+		return nil
+	}
+	m.versoesAtuador[e.ID] = e.Versao
+	if e.Removido {
+		delete(m.atuadores, e.ID)
+		return nil
+	}
+	a, err := e.Atuador()
+	if err != nil {
+		return err
+	}
+	if err := a.Validar(); err != nil {
+		delete(m.atuadores, e.ID)
+		return err
+	}
+	m.atuadores[a.AtuadorID] = a
+	return nil
+}
+
+// Atuadores devolve os painéis ativos, por atuador_id.
+func (m *Memoria) Atuadores() []mensagens.Atuador {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []mensagens.Atuador
+	for _, a := range m.atuadores {
+		if a.Ativo {
+			out = append(out, a)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].AtuadorID < out[j].AtuadorID })
+	return out
 }
 
 // AplicarEstado guarda se cada espaço está ocupado (sem reagir: o C4 reage pelo Alocador.ReagirEstado).

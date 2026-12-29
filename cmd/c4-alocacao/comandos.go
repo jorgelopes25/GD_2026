@@ -83,6 +83,7 @@ func (a *Alocador) confirmarRealocacao(ctx context.Context, cmd mensagens.Comand
 	if err := a.publicarAtribuicao(ctx, mensagens.EventoAlocDecisao, r.Original, descricao, agora); err != nil {
 		a.log.Warn("decisão por publicar", "erro", err)
 	}
+	a.sinalizarDepois(ctx)
 	return gestor.Ok(r)
 }
 
@@ -119,6 +120,7 @@ func (a *Alocador) rejeitarRealocacao(ctx context.Context, cmd mensagens.Comando
 		fmt.Sprintf("proposta de %s para o %s rejeitada por %s", depois.ServicoID, depois.EspacoID, cmd.Utilizador), agora); err != nil {
 		a.log.Warn("decisão por publicar", "erro", err)
 	}
+	a.sinalizarDepois(ctx)
 	return gestor.Ok(depois)
 }
 

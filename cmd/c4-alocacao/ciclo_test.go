@@ -29,6 +29,8 @@ type c9Falso struct {
 	atribuicoes []mensagens.Atribuicao // gravadas, pela ordem
 	porID       map[string]mensagens.Atribuicao
 	falhar      error
+
+	comandos map[string]*acessobd.ComandoSinalizacao // comando_id → comando (T28)
 }
 
 func devolver(resultado, v any) error {
@@ -106,6 +108,9 @@ func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, re
 			out = append(out, a)
 		}
 		return devolver(resultado, out)
+	case "alocacao.gravar_comando_sinalizacao", "alocacao.marcar_comando_publicado", "alocacao.marcar_comando_expirado",
+		"alocacao.listar_comandos_pendentes", "alocacao.listar_ultimos_comandos", "alocacao.atualizar_comando":
+		return c.sinalizacao(operacao, params, resultado)
 	default:
 		return fmt.Errorf("%w: operação inesperada %s", acessobd.ErrInvalido, operacao)
 	}
@@ -128,11 +133,25 @@ type produtorFalso struct {
 	mu     sync.Mutex
 	feitas []publicacao
 	falhar error
+
+	comandos       []mensagens.ComandoAtuacao // publicados em comandos-atuacao
+	falharComandos error
 }
 
 func (p *produtorFalso) Publicar(_ context.Context, topico, chave, tipo string, payload any, _ ...kafka.OpcaoPublicar) (mensagens.Envelope, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if topico == mensagens.TopicoComandosAtuacao && tipo == mensagens.TipoComandoAtuacao {
+		if p.falharComandos != nil {
+			return mensagens.Envelope{}, p.falharComandos
+		}
+		c := payload.(mensagens.ComandoAtuacao)
+		if err := c.Validar(); err != nil || chave != c.AtuadorID {
+			return mensagens.Envelope{}, fmt.Errorf("comando inválido (%v) ou chave %q errada", err, chave)
+		}
+		p.comandos = append(p.comandos, c)
+		return mensagens.Envelope{}, nil
+	}
 	if topico != mensagens.TopicoAlocacoes || tipo != mensagens.TipoEventoAlocacaoMsg {
 		return mensagens.Envelope{}, fmt.Errorf("publicação inesperada em %s (%s)", topico, tipo)
 	}

@@ -17,6 +17,10 @@
 // propõe outro cais; o Gestor confirma ou rejeita com alocacao.confirmar_realocacao e alocacao.rejeitar_realocacao
 // (grupo c4-alocacao-comandos).
 //
+// T28: com SINALIZACAO_ATIVA=true, o estado de cada painel de cais (LIVRE, ATRIBUIDO, OCUPADO, ALERTA) é gravado no
+// C9 e publicado em comandos-atuacao (outbox, republicado no arranque e a cada 30 s); as confirmações do C8 chegam
+// por confirmacoes-atuacao (grupo c4-alocacao-confirmacoes). VALIDADE_COMANDO (60s) é a validade de cada comando.
+//
 //	PORTA_SAUDE=8004 HORIZONTE_ALOCACAO=10m go run ./cmd/c4-alocacao
 package main
 
@@ -52,8 +56,10 @@ func correr(ctx context.Context, b *servico.Base) error {
 	periodo := config.Duracao("PERIODO_ALOCACAO", 15*time.Second)
 	horizonte := config.Duracao("HORIZONTE_ALOCACAO", 30*time.Minute)
 	horizonteConflito := config.Duracao("HORIZONTE_CONFLITO", 5*time.Minute)
-	if periodo <= 0 || horizonte <= 0 || horizonteConflito <= 0 {
-		return fmt.Errorf("PERIODO_ALOCACAO, HORIZONTE_ALOCACAO e HORIZONTE_CONFLITO têm de ser positivos")
+	sinalizacaoAtiva := config.Booleano("SINALIZACAO_ATIVA", false)
+	validadeComando := config.Duracao("VALIDADE_COMANDO", 60*time.Second)
+	if periodo <= 0 || horizonte <= 0 || horizonteConflito <= 0 || validadeComando < time.Second {
+		return fmt.Errorf("PERIODO_ALOCACAO, HORIZONTE_ALOCACAO, HORIZONTE_CONFLITO e VALIDADE_COMANDO têm de ser positivos")
 	}
 
 	kcfg := kafka.Config{Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio}
@@ -165,6 +171,24 @@ func correr(ctx context.Context, b *servico.Base) error {
 		mem.GuardarAtribuicao(a)
 	}
 
+	// Sinalização (T28): o último comando de cada painel e os pendentes, antes do primeiro ciclo.
+	if sinalizacaoAtiva {
+		sin := NovaSinalizacao(bd, prod, b.Relogio, b.Log, b.Metricas, validadeComando)
+		if err := repetir(ctx, b.Log, b.Relogio, "alocacao.listar_ultimos_comandos", sin.Arrancar); err != nil {
+			return err
+		}
+		alocador.sinal = sin
+		consConf, err := kafka.NovoConsumidor(kcfg, []string{mensagens.TopicoConfirmacoesAtuacao}, kafka.ComGrupo(grupoConfirmacoes))
+		if err != nil {
+			return err
+		}
+		defer consConf.Fechar()
+		partes["confirmacoes"] = func(ctx context.Context) error {
+			return consConf.Executar(ctx, func(ctx context.Context, m kafka.Mensagem) error { return sin.TratarConfirmacao(ctx, m.Envelope) })
+		}
+		partes["republicacao"] = sin.ExecutarRepublicacao
+	}
+
 	partes["atribuicao"] = func(ctx context.Context) error { return alocador.Executar(ctx, periodo) }
 	partes["comandos"] = func(ctx context.Context) error {
 		return gestor.Servir(ctx, kcfg, grupoComandos, prefixoComandos, alocador.tratadores())
@@ -172,7 +196,8 @@ func correr(ctx context.Context, b *servico.Base) error {
 
 	nEsp, nEsc, nAtr := mem.Resumo()
 	b.Log.Info("C4 pronto", "espacos", nEsp, "escalas", nEsc, "atribuicoes_em_vigor", nAtr,
-		"periodo", periodo.String(), "horizonte", horizonte.String(), "horizonte_conflito", horizonteConflito.String())
+		"periodo", periodo.String(), "horizonte", horizonte.String(), "horizonte_conflito", horizonteConflito.String(),
+		"sinalizacao", sinalizacaoAtiva, "atuadores", len(mem.Atuadores()))
 	b.MarcarPronto()
 	return servico.CorrerPartes(ctx, partes)
 }
