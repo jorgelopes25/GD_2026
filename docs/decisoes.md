@@ -132,7 +132,8 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 - `TestFimReservaComPresenca`: sem simulador não há escalas, por isso o teste publica a escala do serviço diretamente no tópico `escalas`, como faria o adaptador do C1.
 - `TestReinicioC2` usa `stop` e `start` em vez de `restart`, e envia eventos com o C2 parado. Assim prova a retoma e não apenas o reinício.
 - `TestDemo` chama `t.Parallel()`. Um teste paralelo só começa depois de todos os sequenciais, e o simulador mexe em lugares e cais ao acaso, por isso tem de correr no fim.
-- O `go test` tem `-timeout 25m` em vez de 15m. Só a demonstração demora cerca de 5 min de tempo real.
+- O `go test` tem `-timeout 25m` em vez de 15m. Medido: 512–518 s em 3 execuções, das quais cerca de 250 s são da demonstração em tempo real. A folga cobre uma máquina de CI mais lenta.
+- No macOS, o script corre o `go test` com `caffeinate -i`. Se o Mac adormecer, a VM do Docker para e os prazos dos testes deixam de valer.
 - Na CI, o `pull_request` passa a reagir também a `labeled`. Sem isso, pôr a etiqueta `integracao` num PR não corria o job.
 **RNF afetados:** RNF02, RNF03, RNF06 (verificação).
 **Decidido por / em:** _(preencher pela equipa)_
