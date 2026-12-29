@@ -2,8 +2,9 @@
 
 package pedidoresposta
 
-// Teste de integração contra o Kafka do Compose. Usa os tópicos pedidos-bd e respostas-bd: pára o C9 antes de correr,
-// senão ele também responde. Correr com: go test -tags=integracao ./internal/pedidoresposta/...
+// Teste de integração contra o Kafka do Compose. Usa um par de tópicos temporários, criados e apagados pelo teste,
+// para não escrever em pedidos-bd e respostas-bd: o C9 tentava executar os pedidos de eco e respondia também.
+// Correr com: go test -tags=integracao ./internal/pedidoresposta/...
 
 import (
 	"context"
@@ -14,23 +15,60 @@ import (
 	"testing"
 	"time"
 
+	"github.com/twmb/franz-go/pkg/kadm"
+	"github.com/twmb/franz-go/pkg/kgo"
+
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
 
 const (
-	topicoPedidosTeste   = "pedidos-bd"
-	topicoRespostasTeste = "respostas-bd"
-	tipoPedidoTeste      = "pedido_bd"
-	tipoRespostaTeste    = "resposta_bd"
+	tipoPedidoTeste   = "pedido_bd"
+	tipoRespostaTeste = "resposta_bd"
 )
 
-func configTeste(origem, instancia string) kafka.Config {
+func brokersTeste() []string {
 	brokers := "localhost:9094"
 	if v := os.Getenv("KAFKA_BROKERS"); v != "" {
 		brokers = v
 	}
-	return kafka.Config{Brokers: strings.Split(brokers, ","), Origem: origem, Instancia: instancia}
+	return strings.Split(brokers, ",")
+}
+
+func configTeste(origem, instancia string) kafka.Config {
+	return kafka.Config{Brokers: brokersTeste(), Origem: origem, Instancia: instancia}
+}
+
+// topicosTemporarios cria um tópico de pedidos e um de respostas só para o teste (2 partições, como os do sistema) e
+// apaga-os no fim.
+func topicosTemporarios(t *testing.T) (pedidos, respostas string) {
+	t.Helper()
+	cl, err := kgo.NewClient(kgo.SeedBrokers(brokersTeste()...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	adm := kadm.NewClient(cl)
+	sufixo := time.Now().UnixNano()
+	pedidos, respostas = fmt.Sprint("teste-pedidos-", sufixo), fmt.Sprint("teste-respostas-", sufixo)
+	ctx, cancelar := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancelar()
+	criados, err := adm.CreateTopics(ctx, 2, 1, nil, pedidos, respostas)
+	if err == nil {
+		err = criados.Error()
+	}
+	if err != nil {
+		cl.Close()
+		t.Fatalf("criar os tópicos temporários: %v", err)
+	}
+	t.Cleanup(func() {
+		defer cl.Close()
+		ctx, cancelar := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancelar()
+		if _, err := adm.DeleteTopics(ctx, pedidos, respostas); err != nil {
+			t.Errorf("apagar os tópicos temporários: %v", err)
+		}
+	})
+	return pedidos, respostas
 }
 
 // ecoPedido responde com o próprio pedido (o payload é o que chegou), para se ver que cada resposta volta a quem a pediu.
@@ -40,6 +78,7 @@ func ecoPedido(_ context.Context, pedido mensagens.Envelope) any {
 
 func TestMilPedidosConcorrentesDeDoisClientesVoltamAQuemOsPediu(t *testing.T) {
 	grupo := fmt.Sprintf("teste-%d", time.Now().UnixNano())
+	topicoPedidosTeste, topicoRespostasTeste := topicosTemporarios(t)
 	ctxServidor, parar := context.WithCancel(context.Background())
 	defer parar()
 	servidorFim := make(chan error, 1)

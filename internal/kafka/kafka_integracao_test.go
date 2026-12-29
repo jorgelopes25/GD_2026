@@ -1,6 +1,10 @@
 //go:build integracao
 
 // Testes contra o Kafka a correr no Docker (make up). Correm com: go test -tags=integracao ./internal/kafka/
+//
+// Cada teste cria o seu próprio tópico temporário e apaga-o no fim. Nenhum escreve nos tópicos do sistema: os
+// serviços leem-nos, e mensagens de teste em indicadores ou configuracao (compactado: ficava para sempre)
+// apareciam ao Gestor como se fossem reais.
 package kafka
 
 import (
@@ -8,6 +12,9 @@ import (
 	"fmt"
 	"testing"
 	"time"
+
+	"github.com/twmb/franz-go/pkg/kadm"
+	"github.com/twmb/franz-go/pkg/kgo"
 
 	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
@@ -22,11 +29,42 @@ func configTeste(t *testing.T) Config {
 	}
 }
 
+// topicoTemporario cria um tópico só para o teste, com 2 partições como os do sistema, e apaga-o no fim.
+func topicoTemporario(t *testing.T, cfg Config) string {
+	t.Helper()
+	cl, err := kgo.NewClient(cfg.opcoesBase()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adm := kadm.NewClient(cl)
+	topico := fmt.Sprint("teste-kafka-", time.Now().UnixNano())
+	ctx, cancelar := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancelar()
+	r, err := adm.CreateTopic(ctx, 2, 1, nil, topico)
+	if err == nil {
+		err = r.Err
+	}
+	if err != nil {
+		cl.Close()
+		t.Fatalf("criar o tópico temporário %s: %v", topico, err)
+	}
+	t.Cleanup(func() {
+		defer cl.Close()
+		ctx, cancelar := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancelar()
+		if _, err := adm.DeleteTopics(ctx, topico); err != nil {
+			t.Errorf("apagar o tópico temporário %s: %v", topico, err)
+		}
+	})
+	return topico
+}
+
 // Publica 100 mensagens com a mesma chave, consome-as com grupo e confirma ordem e ausência de perdas.
 func TestPublicarEConsumirComGrupoSemPerdasNemDesordem(t *testing.T) {
 	cfg := configTeste(t)
 	sufixo := fmt.Sprint(time.Now().UnixNano())
 	chave := "CAIS-TESTE-" + sufixo
+	topico := topicoTemporario(t, cfg)
 	const n = 100
 
 	prod, err := NovoProdutor(cfg)
@@ -41,12 +79,12 @@ func TestPublicarEConsumirComGrupoSemPerdasNemDesordem(t *testing.T) {
 		ind := mensagens.Indicador{Nome: "teste", Ambito: chave, Valor: float64(i),
 			PeriodoInicio: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), PeriodoFim: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
 			CalculadoEm: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)}
-		if _, err := prod.Publicar(ctxPub, mensagens.TopicoIndicadores, chave, mensagens.TipoIndicador, ind); err != nil {
+		if _, err := prod.Publicar(ctxPub, topico, chave, mensagens.TipoIndicador, ind); err != nil {
 			t.Fatalf("publicar %d: %v", i, err)
 		}
 	}
 
-	cons, err := NovoConsumidor(cfg, []string{mensagens.TopicoIndicadores}, ComGrupo("teste-"+sufixo))
+	cons, err := NovoConsumidor(cfg, []string{topico}, ComGrupo("teste-"+sufixo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,10 +120,11 @@ func TestPublicarEConsumirComGrupoSemPerdasNemDesordem(t *testing.T) {
 	}
 }
 
-// Lê configuracao até às marcas de água e confirma que a mensagem publicada aparece e que as posições são devolvidas.
+// Lê um tópico até às marcas de água e confirma que a mensagem publicada aparece e que as posições são devolvidas.
 func TestCarregarAteAoFimLeConfiguracaoAteAoFim(t *testing.T) {
 	cfg := configTeste(t)
 	chave := "ESPACO:TESTE-" + fmt.Sprint(time.Now().UnixNano())
+	topico := topicoTemporario(t, cfg)
 
 	prod, err := NovoProdutor(cfg)
 	if err != nil {
@@ -95,14 +134,14 @@ func TestCarregarAteAoFimLeConfiguracaoAteAoFim(t *testing.T) {
 	ctxPub, cancelarPub := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancelarPub()
 	elem := mensagens.ElementoConfiguracao{Tipo: mensagens.ElementoEspaco, ID: "TESTE", Versao: 1, Dados: []byte(`{}`)}
-	if _, err := prod.Publicar(ctxPub, mensagens.TopicoConfiguracao, chave, mensagens.TipoElementoConfiguracao, elem); err != nil {
+	if _, err := prod.Publicar(ctxPub, topico, chave, mensagens.TipoElementoConfiguracao, elem); err != nil {
 		t.Fatal(err)
 	}
 
 	ctx, cancelar := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancelar()
 	viu := false
-	pos, err := CarregarAteAoFim(ctx, cfg, []string{mensagens.TopicoConfiguracao}, func(m Mensagem) error {
+	pos, err := CarregarAteAoFim(ctx, cfg, []string{topico}, func(m Mensagem) error {
 		if m.Chave == chave {
 			viu = true
 		}
@@ -114,17 +153,17 @@ func TestCarregarAteAoFimLeConfiguracaoAteAoFim(t *testing.T) {
 	if !viu {
 		t.Error("a mensagem publicada não apareceu na leitura até ao fim")
 	}
-	if len(pos[mensagens.TopicoConfiguracao]) != 2 {
-		t.Errorf("posições de %s: %v; esperadas 2 partições", mensagens.TopicoConfiguracao, pos)
+	if len(pos[topico]) != 2 {
+		t.Errorf("posições de %s: %v; esperadas 2 partições", topico, pos)
 	}
 }
 
 // Publica uma mensagem, marca o instante, publica outra: a leitura desde esse instante só vê a segunda, e as
-// posições devolvidas deixam o seguimento depois dela. Usa um tipo que nenhum serviço aceita (é ignorado).
+// posições devolvidas deixam o seguimento depois dela.
 func TestCarregarDesdeInstanteSoLeODepois(t *testing.T) {
 	cfg := configTeste(t)
 	sufixo := fmt.Sprint(time.Now().UnixNano())
-	topico := mensagens.TopicoSimulacaoResultados
+	topico := topicoTemporario(t, cfg)
 	prod, err := NovoProdutor(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -164,12 +203,16 @@ func TestCarregarDesdeInstanteSoLeODepois(t *testing.T) {
 	if err != nil || vazio != 0 {
 		t.Fatalf("desde o futuro: %d mensagens, erro %v", vazio, err)
 	}
-	// A partição com as duas mensagens tem de ficar na última (uma partição vazia fica em -1, o que dá no mesmo).
-	maior := int64(-1)
-	for _, posicao := range pos[topico] {
-		maior = max(maior, posicao)
+	// As posições ficam no fim de cada partição: as mesmas que a leitura até ao fim devolve. (Num tópico novo, as
+	// duas chaves podem cair em partições diferentes, cada uma no offset 0; não se supõe nada sobre isso.)
+	fim, err := CarregarAteAoFim(ctx, cfg, []string{topico}, func(Mensagem) error { return nil })
+	if err != nil {
+		t.Fatalf("CarregarAteAoFim: %v", err)
 	}
-	if maior < 1 {
-		t.Errorf("posições %v: o seguimento voltaria ao início", pos[topico])
+	for particao, posicao := range fim[topico] {
+		if pos[topico][particao] != posicao {
+			t.Errorf("partição %d: desde o futuro ficou em %d, o fim é %d (o seguimento releria o tópico)",
+				particao, pos[topico][particao], posicao)
+		}
 	}
 }
