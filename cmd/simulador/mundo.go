@@ -1,9 +1,11 @@
 package main
 
 import (
+	"slices"
 	"sort"
 	"time"
 
+	"github.com/grupo4/pentagono-twinpark/internal/alocacao"
 	"github.com/grupo4/pentagono-twinpark/internal/dadosref"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
@@ -114,4 +116,58 @@ func (m *Mundo) Reservas(espacoID string) []Reserva {
 // IDsEspacos devolve os IDs de todos os espaços, ordenados.
 func (m *Mundo) IDsEspacos() []string {
 	return append([]string(nil), m.ordem...)
+}
+
+// Planeado é o uso previsto de um cais por um serviço da escala: o cais preferido, entre a chegada e a partida
+// previstas.
+type Planeado struct {
+	ServicoID, EspacoID string
+	Inicio, Fim         time.Time
+}
+
+// EscolherAlternativa modela o condutor que segue o painel quando o cais preferido está ocupado: o primeiro cais
+// (por ID) equivalente ao preferido (mesmo tipo, zona, comprimento máximo e tipos de viatura), compatível, livre em
+// [inicio, fim) e que nenhum outro serviço da escala tenha planeado nessa janela, com a margem do C4
+// (alocacao.Margem). É a mesma preferência da realocação do C4, para o cais físico bater com o proposto.
+func (m *Mundo) EscolherAlternativa(preferido, servico string, tipo mensagens.TipoViatura, comprimentoM float64, inicio, fim time.Time,
+	planeados []Planeado) (string, bool) {
+	orig, ok := m.espacos[preferido]
+	if !ok {
+		return "", false
+	}
+	for _, id := range m.ordem {
+		if id == preferido || !equivalente(orig, m.espacos[id]) || !m.Compativel(id, tipo, comprimentoM) || !m.Livre(id, inicio, fim) {
+			continue
+		}
+		if planeadoPorOutro(id, servico, inicio, fim, planeados) {
+			continue
+		}
+		return id, true
+	}
+	return "", false
+}
+
+func planeadoPorOutro(espaco, servico string, inicio, fim time.Time, planeados []Planeado) bool {
+	for _, p := range planeados {
+		if p.EspacoID == espaco && p.ServicoID != servico &&
+			p.Inicio.Add(-alocacao.Margem).Before(fim) && inicio.Before(p.Fim.Add(alocacao.Margem)) {
+			return true
+		}
+	}
+	return false
+}
+
+func equivalente(a, b mensagens.Espaco) bool {
+	if a.Tipo != b.Tipo || a.Zona != b.Zona || len(a.TiposViatura) != len(b.TiposViatura) {
+		return false
+	}
+	if (a.ComprimentoMaxM == nil) != (b.ComprimentoMaxM == nil) || (a.ComprimentoMaxM != nil && *a.ComprimentoMaxM != *b.ComprimentoMaxM) {
+		return false
+	}
+	for _, t := range a.TiposViatura {
+		if !slices.Contains(b.TiposViatura, t) {
+			return false
+		}
+	}
+	return true
 }

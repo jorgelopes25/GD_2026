@@ -288,3 +288,37 @@ func TestServicoSemEspacoAteAPartidaFicaRegistado(t *testing.T) {
 		t.Fatalf("S2: entradas=%d saidas=%d; esperado 1 e 1", entradas, saidas)
 	}
 }
+
+// No cenário demo o S011 encontra o CAIS03 ocupado pelo S010 atrasado e vai para o CAIS04, o cais que o C4 propõe:
+// o CAIS01 está livre mas planeado para o S029, o CAIS02 ocupado pelo S021.
+func TestDemoS011VaiParaOCais04(t *testing.T) {
+	topo, _ := carregarReferencia(t)
+	m := NovoMundo(topo)
+	t0 := inicioSemEspera
+	m.Reservar("CAIS03", t0.Add(time.Minute), t0.Add(14*time.Minute), "V-S010")
+	m.Reservar("CAIS02", t0.Add(3*time.Minute), t0.Add(9*time.Minute), "V-S021")
+	planeados := []Planeado{{ServicoID: "S029", EspacoID: "CAIS01", Inicio: t0.Add(12 * time.Minute), Fim: t0.Add(15 * time.Minute)}}
+	id, ok := m.EscolherAlternativa("CAIS03", "S011", mensagens.ViaturaUrbano, 12, t0.Add(8*time.Minute), t0.Add(12*time.Minute), planeados)
+	if !ok || id != "CAIS04" {
+		t.Fatalf("S011 devia ir para o CAIS04, deu %q (%v)", id, ok)
+	}
+	m.Reservar("CAIS04", t0, t0.Add(time.Hour), "")
+	if id, ok := m.EscolherAlternativa("CAIS03", "S011", mensagens.ViaturaUrbano, 12, t0.Add(8*time.Minute), t0.Add(12*time.Minute), planeados); ok {
+		t.Fatalf("sem equivalente livre e não planeado devia falhar, deu %q", id)
+	}
+}
+
+// O plano completo do cenário demo põe a viatura do S011 no CAIS04 e nenhuma outra viatura no CAIS01 do S029.
+func TestPlanoDemoS011NoCais04(t *testing.T) {
+	p := planoCompleto(t, 42, nil)
+	onde := map[string]string{}
+	for _, m := range p.Mensagens {
+		ev := m.Evento
+		if ev.TipoEvento == mensagens.EventoOcupacao && ev.ViaturaID != nil && !m.Heartbeat {
+			onde[*ev.ViaturaID] = ev.EspacoID
+		}
+	}
+	if onde["V-S011"] != "CAIS04" || onde["V-S010"] != "CAIS03" || onde["V-S029"] != "CAIS01" {
+		t.Fatalf("S010 → %s, S011 → %s, S029 → %s", onde["V-S010"], onde["V-S011"], onde["V-S029"])
+	}
+}

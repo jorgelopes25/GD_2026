@@ -208,11 +208,11 @@ func (p *Plano) agendarServico(s ServicoAgendado, log *slog.Logger) {
 	saida := s.PartidaPrevista.Add(s.AtrasoPartida)
 	inicio := s.ChegadaPrevista
 
-	espaco, ok := p.Mundo.Escolher(s.EspacoPreferido, s.TipoViatura, s.ComprimentoM, inicio, saida)
+	espaco, ok := p.escolher(s, inicio, saida)
 	if !ok {
 		log.Info("serviço sem espaço livre à chegada; à espera", "servico_id", s.ServicoID, "chegada", inicio)
 		for t := inicio.Add(intervaloEspera); t.Before(saida); t = t.Add(intervaloEspera) {
-			if espaco, ok = p.Mundo.Escolher(s.EspacoPreferido, s.TipoViatura, s.ComprimentoM, t, saida); ok {
+			if espaco, ok = p.escolher(s, t, saida); ok {
 				inicio = t
 				break
 			}
@@ -235,6 +235,27 @@ func (p *Plano) agendarServico(s ServicoAgendado, log *slog.Logger) {
 	}
 	fonteSaida := p.fonteDeEsp[acessoSaida]
 	p.adicionar(fonteSaida.FonteID, acessoSaida, mensagens.EventoSaida, "", viatura, saida.Add(atrasoCancela), false)
+}
+
+// escolher: o cais preferido se estiver livre; senão um cais equivalente que nenhum outro serviço da escala tenha
+// planeado (EscolherAlternativa); senão o primeiro compatível livre.
+func (p *Plano) escolher(s ServicoAgendado, inicio, fim time.Time) (string, bool) {
+	if s.EspacoPreferido != "" && p.Mundo.Compativel(s.EspacoPreferido, s.TipoViatura, s.ComprimentoM) && p.Mundo.Livre(s.EspacoPreferido, inicio, fim) {
+		return s.EspacoPreferido, true
+	}
+	if s.EspacoPreferido != "" {
+		var planeados []Planeado
+		for _, o := range p.Servicos {
+			if o.EspacoPreferido != "" {
+				planeados = append(planeados, Planeado{ServicoID: o.ServicoID, EspacoID: o.EspacoPreferido,
+					Inicio: o.ChegadaPrevista, Fim: o.PartidaPrevista})
+			}
+		}
+		if id, ok := p.Mundo.EscolherAlternativa(s.EspacoPreferido, s.ServicoID, s.TipoViatura, s.ComprimentoM, inicio, fim, planeados); ok {
+			return id, true
+		}
+	}
+	return p.Mundo.Escolher(s.EspacoPreferido, s.TipoViatura, s.ComprimentoM, inicio, fim)
 }
 
 // adicionar acrescenta uma mensagem e devolve o índice. viatura vazia significa viatura_id null.
