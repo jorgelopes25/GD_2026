@@ -16,11 +16,12 @@ type Registo struct {
 	mu         sync.Mutex
 	contadores map[string]*Contador
 	latencias  map[string]*Latencia
+	valores    map[string]func() int64
 }
 
 // Novo cria um registo vazio.
 func Novo() *Registo {
-	return &Registo{contadores: map[string]*Contador{}, latencias: map[string]*Latencia{}}
+	return &Registo{contadores: map[string]*Contador{}, latencias: map[string]*Latencia{}, valores: map[string]func() int64{}}
 }
 
 // Contador devolve o contador com esse nome, criando-o se não existir.
@@ -47,6 +48,14 @@ func (r *Registo) Latencia(nome string) *Latencia {
 	return l
 }
 
+// Valor regista um valor que sobe e desce (ex. clientes ligados), lido por f a cada Instantaneo. f tem de ser
+// segura para concorrência. Registar outra vez com o mesmo nome substitui a função.
+func (r *Registo) Valor(nome string, f func() int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.valores[nome] = f
+}
+
 // Instantaneo devolve os contadores e, para cada latência, n, p50, p95, p99 e máximo em milissegundos.
 func (r *Registo) Instantaneo() map[string]any {
 	r.mu.Lock()
@@ -57,6 +66,9 @@ func (r *Registo) Instantaneo() map[string]any {
 	}
 	for nome, l := range r.latencias {
 		out[nome] = l.resumo()
+	}
+	for nome, f := range r.valores {
+		out[nome] = f()
 	}
 	return out
 }

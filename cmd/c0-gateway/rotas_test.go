@@ -17,6 +17,7 @@ import (
 
 	"github.com/grupo4/pentagono-twinpark/internal/gestor"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
@@ -102,6 +103,32 @@ func TestEstaticosESaudeComCabecalhosDeSeguranca(t *testing.T) {
 		if got := s.Header().Get(cab); got != val {
 			t.Errorf("%s = %q; esperado %q", cab, got, val)
 		}
+	}
+}
+
+// /metricas do C0: cada pedido conta em pedidos_http e na latência da rota que o ServeMux escolheu.
+func TestMetricasHTTPPorRota(t *testing.T) {
+	deps := depsTeste(&comandosFalsos{}, nil)
+	deps.Metricas = metricas.Novo()
+	h := novoRouter(deps)
+	pedir(t, h, http.MethodGet, "/api/estado", "")
+	pedir(t, h, http.MethodGet, "/api/estado", "")
+	pedir(t, h, http.MethodGet, "/css/estilo.css", "")
+	m := deps.Metricas.Instantaneo()
+	if m["pedidos_http"] != int64(3) {
+		t.Fatalf("pedidos_http = %v; esperado 3", m["pedidos_http"])
+	}
+	if r, ok := m["latencia_http_get_api_estado"].(map[string]any); !ok || r["n"] != 2 {
+		t.Fatalf("latencia_http_get_api_estado = %v (métricas: %v)", m["latencia_http_get_api_estado"], m)
+	}
+	if _, ok := m["latencia_http_estaticos"]; !ok {
+		t.Fatalf("sem latencia_http_estaticos: %v", m)
+	}
+	if m["clientes_sse"] != int64(0) {
+		t.Fatalf("clientes_sse = %v; esperado 0", m["clientes_sse"])
+	}
+	if got := nomeRota("POST /api/alocacoes/{id}/confirmar"); got != "post_api_alocacoes_id_confirmar" {
+		t.Fatalf("nomeRota = %q", got)
 	}
 }
 

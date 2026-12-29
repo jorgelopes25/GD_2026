@@ -288,6 +288,14 @@ func TestAplicadorOcupacaoOcupacaoLibertacaoPublicaDuasAlteracoes(t *testing.T) 
 	if amb.c9.espacos["CAIS03"].Estado != mensagens.EspacoLivre || amb.c9.posicoes[0] != 3 {
 		t.Fatalf("C9: CAIS03=%s posição=%d", amb.c9.espacos["CAIS03"].Estado, amb.c9.posicoes[0])
 	}
+	// Métricas (T37): 2 aplicados, 1 sem mudança (a 2.ª ocupação é um heartbeat), 3 idas ao C9.
+	m := amb.reg.Instantaneo()
+	if m["aplicados"] != int64(2) || m["sem_mudanca"] != int64(1) {
+		t.Fatalf("aplicados = %v, sem_mudanca = %v; esperado 2 e 1", m["aplicados"], m["sem_mudanca"])
+	}
+	if r, ok := m["latencia_c9"].(map[string]any); !ok || r["n"] != 3 {
+		t.Fatalf("latencia_c9 = %v; esperado n=3", m["latencia_c9"])
+	}
 }
 
 func TestAplicadorEntradaComParqueCheio(t *testing.T) {
@@ -339,8 +347,8 @@ func TestAplicadorConflitoRecarregaEDecideDeNovo(t *testing.T) {
 	if e := estadosPublicados(amb.pub.desde(inicio), "CAIS03"); len(e) != 1 || e[0].Estado != mensagens.EspacoLivre {
 		t.Fatalf("publicações: %+v", e)
 	}
-	if n := amb.reg.Instantaneo()["conflitos_bd"]; n != int64(1) {
-		t.Fatalf("conflitos_bd = %v; esperado 1", n)
+	if n := amb.reg.Instantaneo()["conflitos"]; n != int64(1) {
+		t.Fatalf("conflitos = %v; esperado 1", n)
 	}
 }
 

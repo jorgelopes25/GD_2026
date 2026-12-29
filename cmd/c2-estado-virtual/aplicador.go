@@ -35,7 +35,10 @@ type Aplicador struct {
 	rel relogio.Relogio
 	log *slog.Logger
 
-	latencia   *metricas.Latencia
+	latencia   *metricas.Latencia // recebido_em (C1) → estado publicado
+	latenciaC9 *metricas.Latencia // ida e volta de estado.registar_transicao
+	aplicados  *metricas.Contador // eventos que mudaram o espaço ou o parque
+	semMudanca *metricas.Contador // gravados sem mudar nada (heartbeat, ou recusados com anomalia)
 	duplicados *metricas.Contador
 	conflitos  *metricas.Contador
 
@@ -55,8 +58,11 @@ func NovoAplicador(bd AcessoDados, pub Publicador, top *Topologia, rel relogio.R
 	return &Aplicador{
 		bd: bd, pub: pub, top: top, mem: NovaMemoria(), rel: rel, log: log,
 		latencia:   reg.Latencia("latencia_evento_estado"),
+		latenciaC9: reg.Latencia("latencia_c9"),
+		aplicados:  reg.Contador("aplicados"),
+		semMudanca: reg.Contador("sem_mudanca"),
 		duplicados: reg.Contador("duplicados_bd"),
-		conflitos:  reg.Contador("conflitos_bd"),
+		conflitos:  reg.Contador("conflitos"),
 	}
 }
 
@@ -169,11 +175,18 @@ func (a *Aplicador) Aplicar(ctx context.Context, ev mensagens.EventoValidado, to
 		if dec.Aplicado && dec.DeltaParque != 0 {
 			params.Parque = &acessobd.DeltaParque{ParqueID: parque.ID, Delta: dec.DeltaParque}
 		}
+		antesC9 := a.rel.Agora()
 		err := a.bd.Executar(ctx, "estado.registar_transicao", ev.EspacoID, params, nil)
+		a.latenciaC9.Observar(a.rel.Agora().Sub(antesC9))
 
 		switch {
 		case err == nil:
 			mudouEspaco := a.mem.aplicar(ev, dec)
+			if mudouEspaco || (dec.Aplicado && dec.DeltaParque != 0) {
+				a.aplicados.Inc()
+			} else {
+				a.semMudanca.Inc()
+			}
 			return a.depoisDeGravar(ctx, ev, dec, mudouEspaco)
 
 		case errors.Is(err, acessobd.ErrDuplicado):

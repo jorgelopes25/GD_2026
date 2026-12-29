@@ -23,6 +23,7 @@ type Publicador struct {
 	publicadosEventos   *metricas.Contador
 	publicadasAnomalias *metricas.Contador
 	falhasPublicacao    *metricas.Contador
+	latencia            *metricas.Latencia // recebido_em → publicado em eventos-validados (inclui a janela de ordenação)
 }
 
 // novoPublicador liga o publicador ao produtor e aos contadores do serviço.
@@ -33,6 +34,7 @@ func novoPublicador(produtor PublicadorKafka, reg *metricas.Registo, log *slog.L
 		publicadosEventos:   reg.Contador("publicados_eventos"),
 		publicadasAnomalias: reg.Contador("publicadas_anomalias"),
 		falhasPublicacao:    reg.Contador("falhas_publicacao"),
+		latencia:            reg.Latencia("latencia_rececao_publicacao"),
 	}
 }
 
@@ -63,13 +65,17 @@ func (p *Publicador) publicarEvento(ctx context.Context, it Item) {
 	if it.Evento == nil {
 		return // o validador só deixa passar eventos preenchidos
 	}
-	if _, err := p.produtor.Publicar(ctx, mensagens.TopicoEventosValidados, it.Evento.EspacoID,
-		mensagens.TipoEventoValidado, it.Evento); err != nil {
+	env, err := p.produtor.Publicar(ctx, mensagens.TopicoEventosValidados, it.Evento.EspacoID,
+		mensagens.TipoEventoValidado, it.Evento)
+	if err != nil {
 		p.falhasPublicacao.Inc()
 		p.log.Error("evento não publicado", "evento_id", it.Evento.EventoID, "erro", err)
 		return
 	}
 	p.publicadosEventos.Inc()
+	if !env.CriadoEm.IsZero() {
+		p.latencia.Observar(env.CriadoEm.Sub(it.Evento.RecebidoEm))
+	}
 }
 
 func (p *Publicador) publicarAnomalia(ctx context.Context, a mensagens.Anomalia) {

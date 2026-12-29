@@ -63,3 +63,16 @@ func TestPercentilSemAmostrasEZero(t *testing.T) {
 		t.Error("percentil sem amostras devia ser 0")
 	}
 }
+
+func TestValorELidoACadaInstantaneo(t *testing.T) {
+	r := Novo()
+	n := int64(3)
+	r.Valor("clientes", func() int64 { return n })
+	if v := r.Instantaneo()["clientes"]; v != int64(3) {
+		t.Fatalf("clientes = %v; esperado 3", v)
+	}
+	n = 1
+	if v := r.Instantaneo()["clientes"]; v != int64(1) {
+		t.Fatalf("clientes = %v; esperado 1", v)
+	}
+}

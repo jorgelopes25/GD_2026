@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
@@ -79,6 +80,20 @@ func TestTratarRecusaTipoErradoEOperacaoDesconhecida(t *testing.T) {
 	}
 	if r.PedidoID != "P2" {
 		t.Fatalf("a resposta devia trazer o pedido_id: %q", r.PedidoID)
+	}
+}
+
+// As recusas contam como pedidos (com a operação, ou "desconhecida") e como erros pelo código.
+func TestTratarContaPedidosEErrosNasMetricas(t *testing.T) {
+	reg := metricas.Novo()
+	e := executorSemBd().comMetricas(reg)
+	ctx := context.Background()
+	e.Tratar(ctx, envelopePedido(t, mensagens.TipoPedidoBD, mensagens.PedidoBD{PedidoID: "P3", Operacao: "sql.livre",
+		ChaveOrdenacao: "X", Parametros: json.RawMessage(`{}`)}))
+	e.Tratar(ctx, envelopePedido(t, "outro_tipo", mensagens.PedidoBD{PedidoID: "P4", Operacao: "sistema.ping"}))
+	m := reg.Instantaneo()
+	if m["pedidos_desconhecida"] != int64(2) || m["erros_INVALIDO"] != int64(2) {
+		t.Fatalf("métricas: %v", m)
 	}
 }
 

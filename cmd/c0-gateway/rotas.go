@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 	"github.com/grupo4/pentagono-twinpark/web"
 )
@@ -37,6 +39,8 @@ type Dependencias struct {
 	Autenticador *Autenticador
 	// TLS ligado: o cookie de sessão leva sempre Secure.
 	TLS bool
+	// Metricas: pedidos_http, latencia_http_<rota> e clientes_sse. Nil nos testes (não regista nada).
+	Metricas *metricas.Registo
 }
 
 // chaveUtilizador guarda no contexto do pedido quem o fez.
@@ -97,7 +101,45 @@ func novoRouter(d *Dependencias) http.Handler {
 	mux.HandleFunc("POST /api/simulacoes", d.exigir(d.comando("simulacao.criar", http.StatusCreated, corpoComo)))
 	mux.HandleFunc("POST /api/simulacoes/{id}/executar", d.exigir(d.comando("simulacao.executar", http.StatusOK, idEm("id"))))
 
-	return cabecalhos(limitar(mux))
+	if d.Metricas != nil && d.Difusor != nil {
+		d.Metricas.Valor("clientes_sse", func() int64 { return int64(d.Difusor.Subscritores()) })
+	}
+	return cabecalhos(limitar(medir(d.Metricas, mux)))
+}
+
+// medir conta os pedidos HTTP e a latência por rota (o padrão que o ServeMux escolheu, que só se conhece depois de
+// encaminhar). O SSE fica fora da latência: a ligação dura enquanto o Gestor tiver a página aberta.
+func medir(reg *metricas.Registo, mux *http.ServeMux) http.Handler {
+	if reg == nil {
+		return mux
+	}
+	pedidos := reg.Contador("pedidos_http")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inicio := time.Now()
+		mux.ServeHTTP(w, r)
+		pedidos.Inc()
+		if r.Pattern == "GET /api/stream" {
+			return
+		}
+		reg.Latencia("latencia_http_" + nomeRota(r.Pattern)).Observar(time.Since(inicio))
+	})
+}
+
+// nomeRota torna um padrão do ServeMux num nome de métrica: "POST /api/alocacoes/{id}/confirmar" →
+// "post_api_alocacoes_id_confirmar". Os ficheiros estáticos ("GET /") ficam em "estaticos"; sem rota, "sem_rota".
+func nomeRota(padrao string) string {
+	switch padrao {
+	case "":
+		return "sem_rota"
+	case "GET /":
+		return "estaticos"
+	}
+	r := strings.NewReplacer(" ", "_", "/", "_", "{", "", "}", "", ".", "_")
+	nome := strings.ToLower(r.Replace(padrao))
+	for strings.Contains(nome, "__") {
+		nome = strings.ReplaceAll(nome, "__", "_")
+	}
+	return strings.Trim(nome, "_")
 }
 
 // cabecalhos põe os cabeçalhos de segurança em todas as respostas.

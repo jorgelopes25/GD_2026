@@ -101,6 +101,7 @@ func (d *Deduplicador) Processar(ctx context.Context, entrada <-chan Item, saida
 		if it.Evento != nil && d.Visto(it.Evento.EventoID) {
 			// Duplicado: não segue na cadeia, mas publica anomalia.
 			d.reg.Contador("rejeitados_" + strings.ToLower(string(mensagens.MotivoDuplicado))).Inc()
+			d.reg.Contador("duplicados").Inc()
 			agora := d.rel.Agora()
 			anom := &mensagens.Anomalia{
 				AnomaliaID:      mensagens.NovoID(agora),

@@ -140,6 +140,23 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 
 ---
 
+## D10 — Objetivo numérico do RNF01 (T37)
+**Estado:** PROPOSTA
+**Contexto:** A T37 propõe, com 50 eventos/s durante 5 min: p95 de `recebido_em → estado publicado pelo C2` < 1 s, p95 de `GET /api/estado` < 200 ms e zero eventos perdidos. O primeiro limite é impossível por construção. O C1 só publica um evento depois de o reter durante `JANELA_ORDENACAO` (2 s, T13), para o poder reordenar, e liberta a cada janela/4. Cada evento passa entre 2 s e 2,5 s no C1 antes de o gémeo o ver.
+**Opções:**
+- A) Separar o que é escolha de desenho do que é desempenho. Total `recebido_em → estado publicado` com p95 < `JANELA_ORDENACAO` + 1 s (3 s com a omissão). A parte do gémeo, `publicado em eventos-validados → estado publicado`, com p95 < 1 s. Mantêm-se o p95 de `GET /api/estado` < 200 ms e zero perdidos. Prós: mede o que o sistema controla e mantém a reordenação. Contras: o número total visível ao Gestor é de cerca de 2,5 s.
+- B) Encurtar a `JANELA_ORDENACAO` (por exemplo 500 ms) e manter o < 1 s total. Prós: mapa mais imediato. Contras: eventos atrasados mais de 500 ms passam a ser FORA_DE_SEQUENCIA em vez de reordenados; é preciso rever a T13, a T15 e o cenário de demonstração.
+**Recomendação:** Opção A. A janela de 2 s é uma decisão de qualidade dos dados (eventos fora de ordem dos sensores), e 2,5 s não compromete a operação de um terminal em que as manobras duram minutos.
+**Consequências:** `cmd/medir-desempenho` reporta os dois limites; `docs/desempenho.md` (T37); Tabela 30 do relatório (T40).
+**Desvios da especificação da T37:**
+- A medição corre com `docker compose up -d --build`, sem o simulador, e não com `make up-teste`. O simulador escreve nos mesmos 40 lugares, e uma ocupação sobre um lugar já ocupado não publica estado.
+- A medição de 5 min no portátil de desenvolvimento serve de referência, não de medição final: falta repeti-la no ambiente da apresentação.
+- Métricas: no C2, `conflitos_bd` passa a chamar-se `conflitos`, como na T37. No C1, `duplicados` soma-se a `rejeitados_duplicado`, que fica. No C4, C5 e C6, a duração do ciclo mantém os nomes que já tinha (`duracao_ciclo_alocacao`, `duracao_ciclo_previsao`, `indicadores_ciclo`), porque o C6 tem mais de um ciclo. O `clientes_sse` do C0 é um valor lido na hora (`metricas.Registo.Valor`), não um contador.
+**RNF afetados:** RNF01 (desempenho).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
 ## Pressupostos assumidos até à decisão
 
 Até a equipa decidir estas entradas, todas as tarefas seguem a arquitetura que já está no repositório (secção 3 de `docs/tarefas/00-CONTEXTO-AGENTE.md`):

@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/metricas"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
@@ -37,39 +38,66 @@ type Executor struct {
 	timeout time.Duration
 	log     *slog.Logger
 	relogio relogio.Relogio
+	// metricas: pedidos_<operacao>, erros_<codigo> e latencia_transacao. Nil nos testes (não regista nada).
+	metricas *metricas.Registo
 }
 
 func novoExecutor(db *sql.DB, timeout time.Duration, log *slog.Logger, rel relogio.Relogio) *Executor {
 	return &Executor{db: db, timeout: timeout, log: log, relogio: rel}
 }
 
+// comMetricas liga o executor ao registo de métricas do serviço.
+func (e *Executor) comMetricas(reg *metricas.Registo) *Executor {
+	e.metricas = reg
+	return e
+}
+
 // Tratar é o Tratador do servidor de pedidos: recebe o envelope e devolve a RespostaBD. Nunca devolve erro:
 // falhas viram respostas com sucesso=false.
 func (e *Executor) Tratar(ctx context.Context, env mensagens.Envelope) any {
+	operacao, r := e.tratar(ctx, env)
+	if e.metricas != nil {
+		if operacao == "" {
+			operacao = "desconhecida"
+		}
+		e.metricas.Contador("pedidos_" + operacao).Inc()
+		if !r.Sucesso {
+			e.metricas.Contador("erros_" + string(r.Codigo)).Inc()
+		}
+	}
+	return r
+}
+
+// tratar devolve o nome da operação, se for conhecida, e a resposta.
+func (e *Executor) tratar(ctx context.Context, env mensagens.Envelope) (string, mensagens.RespostaBD) {
 	var p mensagens.PedidoBD
 	if err := mensagens.Desembrulhar(env, mensagens.TipoPedidoBD, &p); err != nil {
-		return respostaErro("", mensagens.CodigoInvalido, err.Error())
+		return "", respostaErro("", mensagens.CodigoInvalido, err.Error())
 	}
 	if err := p.Validar(); err != nil {
-		return respostaErro(p.PedidoID, mensagens.CodigoInvalido, err.Error())
+		return "", respostaErro(p.PedidoID, mensagens.CodigoInvalido, err.Error())
 	}
 	op, ok := operacoes[p.Operacao]
 	if !ok {
-		return respostaErro(p.PedidoID, mensagens.CodigoInvalido, "operação desconhecida: "+p.Operacao)
+		return "", respostaErro(p.PedidoID, mensagens.CodigoInvalido, "operação desconhecida: "+p.Operacao)
 	}
 	if guardada, ok, err := e.consultarGuardada(ctx, p.PedidoID); err != nil {
 		e.log.Error("consulta de idempotência falhou", "pedido_id", p.PedidoID, "erro", err)
-		return respostaErro(p.PedidoID, mensagens.CodigoErroInterno, "erro interno")
+		return op.Nome, respostaErro(p.PedidoID, mensagens.CodigoErroInterno, "erro interno")
 	} else if ok {
-		return guardada
+		return op.Nome, guardada
 	}
-	return e.executar(ctx, op, env.Origem, p)
+	return op.Nome, e.executar(ctx, op, env.Origem, p)
 }
 
 // executar corre a operação numa transação. Em caso de erro, faz ROLLBACK e devolve a resposta de erro.
 func (e *Executor) executar(ctx context.Context, op Operacao, origem string, p mensagens.PedidoBD) mensagens.RespostaBD {
 	ctx, cancelar := context.WithTimeout(ctx, e.timeout)
 	defer cancelar()
+	if e.metricas != nil {
+		inicio := e.relogio.Agora()
+		defer func() { e.metricas.Latencia("latencia_transacao").Observar(e.relogio.Agora().Sub(inicio)) }()
+	}
 
 	tx, err := e.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: op.SoLeitura})
 	if err != nil {

@@ -65,6 +65,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 		Log:            b.Log,
 		TimeoutComando: timeout,
 		TLS:            usarTLS,
+		Metricas:       b.Metricas,
 	}
 
 	if semAutenticacao {

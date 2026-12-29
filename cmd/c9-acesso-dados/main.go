@@ -49,7 +49,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 	}
 
 	kcfg := kafka.Config{Brokers: b.Cfg.KafkaBrokers, Origem: b.Cfg.Servico, Instancia: b.Cfg.Instancia, Log: b.Log, Relogio: b.Relogio}
-	exec := novoExecutor(db, timeout, b.Log, b.Relogio)
+	exec := novoExecutor(db, timeout, b.Log, b.Relogio).comMetricas(b.Metricas)
 
 	erros := make(chan error, 2)
 	go func() {
