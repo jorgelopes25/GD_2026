@@ -137,3 +137,48 @@ func fmtLista(l []string) string {
 	}
 	return string(b)
 }
+
+// Os indicadores destes testes têm o nome a começar por t31_.
+func TestGravarIndicadoresRepetirAtualiza(t *testing.T) {
+	db := bdDeTeste(t)
+	limpar := func() {
+		if _, err := db.Exec(`DELETE FROM indicadores.indicador_utilizacao WHERE nome LIKE 't31\_%'`); err != nil {
+			t.Fatalf("limpar T31: %v", err)
+		}
+	}
+	limpar()
+	t.Cleanup(limpar)
+	e := executorReal(t, db)
+
+	fim := time.Date(2026, 12, 28, 11, 0, 0, 0, time.UTC)
+	ind := func(ambito string, valor float64) mensagens.Indicador {
+		return mensagens.Indicador{Nome: "t31_taxa", Ambito: ambito, Valor: valor, Unidade: "%",
+			PeriodoInicio: fim.Add(-time.Hour), PeriodoFim: fim, CalculadoEm: fim}
+	}
+	esperarSucesso(t, chamar(t, e, "indicadores.gravar_indicadores",
+		acessobd.GravarIndicadoresParams{Indicadores: []mensagens.Indicador{ind("TERMINAL", 52.78), ind("ESPACO:CAIS01", 75)}}))
+	// O mesmo ciclo outra vez (reinício no mesmo período): atualiza, não duplica.
+	esperarSucesso(t, chamar(t, e, "indicadores.gravar_indicadores",
+		acessobd.GravarIndicadoresParams{Indicadores: []mensagens.Indicador{ind("TERMINAL", 60)}}))
+
+	if n := contarLinhas(t, db, `SELECT COUNT(*) FROM indicadores.indicador_utilizacao WHERE nome = 't31_taxa'`); n != 2 {
+		t.Fatalf("%d linhas, esperava 2", n)
+	}
+	var valor float64
+	if err := db.QueryRow(`SELECT valor FROM indicadores.indicador_utilizacao WHERE nome = 't31_taxa' AND ambito = 'TERMINAL'`).Scan(&valor); err != nil {
+		t.Fatal(err)
+	}
+	if valor != 60 {
+		t.Errorf("valor %v, esperava 60 (atualizado)", valor)
+	}
+
+	// Um lote com um indicador inválido não grava nada.
+	mau := ind("TIPO:CAIS", 1)
+	mau.Unidade = ""
+	esperarCodigo(t, chamar(t, e, "indicadores.gravar_indicadores",
+		acessobd.GravarIndicadoresParams{Indicadores: []mensagens.Indicador{ind("ZONA:NORTE", 1), mau}}), mensagens.CodigoInvalido)
+	esperarCodigo(t, chamar(t, e, "indicadores.gravar_indicadores", acessobd.GravarIndicadoresParams{}), mensagens.CodigoInvalido)
+	if n := contarLinhas(t, db, `SELECT COUNT(*) FROM indicadores.indicador_utilizacao WHERE nome = 't31_taxa'`); n != 2 {
+		t.Fatalf("%d linhas depois dos lotes inválidos, esperava 2", n)
+	}
+}

@@ -26,6 +26,7 @@ type c9Falso struct {
 	chaves  []string
 	listado *acessobd.ListarAnomaliasParams
 	falhar  error
+	lotes   [][]mensagens.Indicador // indicadores.gravar_indicadores
 }
 
 func novoC9Falso() *c9Falso { return &c9Falso{linhas: map[string]acessobd.GravarAnomaliaParams{}} }
@@ -60,6 +61,14 @@ func (c *c9Falso) Executar(_ context.Context, operacao, chave string, params, re
 		c.listado = &p
 		saida, _ := json.Marshal([]acessobd.AnomaliaRegistada{{Motivo: "SENSOR_DESCONHECIDO: x", DetetadoEm: t0}})
 		json.Unmarshal(saida, resultado)
+	case "indicadores.gravar_indicadores":
+		var p acessobd.GravarIndicadoresParams
+		json.Unmarshal(b, &p)
+		if len(p.Indicadores) == 0 {
+			return acessobd.ErrInvalido
+		}
+		c.lotes = append(c.lotes, p.Indicadores)
+		c.chaves = append(c.chaves, chave)
 	default:
 		return errors.New("operação inesperada: " + operacao)
 	}

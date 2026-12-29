@@ -40,6 +40,16 @@ Comparação: o mesmo indicador na janela imediatamente anterior → `valor_ante
 
 Cada ciclo: `indicadores.gravar_indicadores` (lote, `INSERT ... ON DUPLICATE KEY UPDATE` em `uq_indicador`) e publica cada `Indicador` em `indicadores` (chave `ChaveIndicador`). Cálculo sobre uma cópia, fora do *goroutine* de consumo.
 
+### Notas da implementação (2026-12-29)
+- **Reconstrução da janela:** em vez de um consumidor que arranca em `DesdeInstante` e calcula logo, o C6 lê `configuracao` até ao fim e os outros quatro tópicos desde `agora − 2×JANELA_INDICADORES` até às marcas de água (`kafka.CarregarDesdeInstante`, nova em `internal/kafka`), e só depois arranca o cálculo e segue os tópicos (`ComPosicoes`). Assim o primeiro ciclo depois de um reinício não grava valores feitos com metade dos dados.
+- **`periodo_fim`** é o instante do ciclo arredondado ao período: repetir o ciclo no mesmo período (por exemplo, depois de um reinício) atualiza as mesmas linhas em `uq_indicador`.
+- **`valor_anterior` e `variacao_pct`** vão na mensagem mas não se gravam, porque a tabela não tem colunas para eles. São o valor da linha com `periodo_fim` uma janela antes.
+- **Ocupação:** só as transições de `estado` contam (o C2 republica sem mudança), no instante `alterado_em`. DESCONHECIDO fecha o intervalo mas não é uma saída. Uma ocupação cujo início não se viu (o primeiro estado do espaço já era OCUPADO) conta para a taxa e não para a permanência.
+- **Denominador da taxa:** todos os CAIS e LUGAR da topologia (os ACESSO ficam de fora), qualquer que seja o estado operacional.
+- **Realocação confirmada:** `DECISAO` cuja atribuição fica ATIVA com `substitui_id` preenchido. Rejeições, cancelamentos e a original REALOCADA não contam. As contagens são por identificador (`evento_id`, `atribuicao_id`, `anomalia_id`), por isso as reentregas e as republicações do C4 não contam duas vezes.
+- **Sem valor:** sem saídas na janela, `tempo_medio_permanencia` não se publica. Numa contagem, a janela anterior sem dados vale 0 (por exemplo, uma fonte que aparece agora), com `variacao_pct` nula.
+- **Falha a gravar:** fica no log e numa métrica, e os indicadores publicam-se na mesma (o painel e as regras da T32 usam o tópico).
+
 ## Testes
 Janela de 60 min com um cais ocupado 30 min → 50%; permanências 10 e 20 min → 15; variação 40%→50% = +25%. Usa `relogio.Falso`. Indicadores que coincidem com contas à mão para um ficheiro de eventos pequeno em `testdata`.
 

@@ -118,3 +118,58 @@ func TestCarregarAteAoFimLeConfiguracaoAteAoFim(t *testing.T) {
 		t.Errorf("posições de %s: %v; esperadas 2 partições", mensagens.TopicoConfiguracao, pos)
 	}
 }
+
+// Publica uma mensagem, marca o instante, publica outra: a leitura desde esse instante só vê a segunda, e as
+// posições devolvidas deixam o seguimento depois dela. Usa um tipo que nenhum serviço aceita (é ignorado).
+func TestCarregarDesdeInstanteSoLeODepois(t *testing.T) {
+	cfg := configTeste(t)
+	sufixo := fmt.Sprint(time.Now().UnixNano())
+	topico := mensagens.TopicoSimulacaoResultados
+	prod, err := NovoProdutor(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer prod.Fechar()
+	ctx, cancelar := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancelar()
+	publicar := func(chave string) {
+		if _, err := prod.Publicar(ctx, topico, chave, "teste_integracao", map[string]string{"chave": chave}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publicar("ANTES-" + sufixo)
+	time.Sleep(50 * time.Millisecond)
+	desde := time.Now()
+	time.Sleep(50 * time.Millisecond)
+	publicar("DEPOIS-" + sufixo)
+
+	vistas := map[string]bool{}
+	pos, err := CarregarDesdeInstante(ctx, cfg, []string{topico}, desde, func(m Mensagem) error {
+		vistas[m.Chave] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("CarregarDesdeInstante: %v", err)
+	}
+	if vistas["ANTES-"+sufixo] || !vistas["DEPOIS-"+sufixo] {
+		t.Errorf("vistas: antes %v, depois %v", vistas["ANTES-"+sufixo], vistas["DEPOIS-"+sufixo])
+	}
+	if len(pos[topico]) != 2 {
+		t.Errorf("posições: %v; esperadas 2 partições", pos)
+	}
+
+	// Desde o futuro: nada a ler, e as posições ficam no fim (o seguimento não relê o tópico).
+	vazio := 0
+	pos, err = CarregarDesdeInstante(ctx, cfg, []string{topico}, time.Now().Add(time.Hour), func(Mensagem) error { vazio++; return nil })
+	if err != nil || vazio != 0 {
+		t.Fatalf("desde o futuro: %d mensagens, erro %v", vazio, err)
+	}
+	// A partição com as duas mensagens tem de ficar na última (uma partição vazia fica em -1, o que dá no mesmo).
+	maior := int64(-1)
+	for _, posicao := range pos[topico] {
+		maior = max(maior, posicao)
+	}
+	if maior < 1 {
+		t.Errorf("posições %v: o seguimento voltaria ao início", pos[topico])
+	}
+}

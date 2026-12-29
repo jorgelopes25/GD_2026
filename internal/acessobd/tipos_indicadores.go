@@ -3,7 +3,19 @@ package acessobd
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
+
+// MaxIndicadoresLote é o máximo de indicadores de um indicadores.gravar_indicadores.
+const MaxIndicadoresLote = 1000
+
+// GravarIndicadoresParams grava um ciclo de indicadores (indicadores.indicador_utilizacao). Uma linha com o
+// mesmo nome, âmbito e periodo_fim é atualizada: repetir o ciclo não cria linhas novas. valor_anterior e
+// variacao_pct não se guardam: são o valor da linha com periodo_fim uma janela antes.
+type GravarIndicadoresParams struct {
+	Indicadores []mensagens.Indicador `json:"indicadores"`
+}
 
 // Limites da listagem de anomalias.
 const (

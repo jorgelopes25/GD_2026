@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -15,6 +16,7 @@ import (
 func init() {
 	registar(Operacao{Nome: "indicadores.gravar_anomalia", Esquemas: []string{"indicadores"}, Executar: gravarAnomalia})
 	registar(Operacao{Nome: "indicadores.listar_anomalias", Esquemas: []string{"indicadores"}, SoLeitura: true, Executar: listarAnomalias})
+	registar(Operacao{Nome: "indicadores.gravar_indicadores", Esquemas: []string{"indicadores"}, Executar: gravarIndicadores})
 }
 
 // gravarAnomalia guarda uma anomalia. anomalia_uid é único: a reentrega da mesma anomalia bate na chave e o
@@ -125,4 +127,34 @@ func textoNulo(s sql.NullString) *string {
 		return nil
 	}
 	return &s.String
+}
+
+// gravarIndicadores guarda um lote de indicadores numa transação. A chave uq_indicador (nome, ambito,
+// periodo_fim) faz de uma repetição do ciclo uma atualização da mesma linha.
+func gravarIndicadores(ctx context.Context, tx *sql.Tx, params json.RawMessage) (any, error) {
+	var p acessobd.GravarIndicadoresParams
+	if err := lerParams(params, &p); err != nil {
+		return nil, err
+	}
+	if len(p.Indicadores) == 0 || len(p.Indicadores) > acessobd.MaxIndicadoresLote {
+		return nil, ErrValidacao
+	}
+	for _, i := range p.Indicadores {
+		if i.Validar() != nil || len(i.Nome) > 60 || len(i.Ambito) > 80 || i.Unidade == "" || len(i.Unidade) > 20 ||
+			math.IsNaN(i.Valor) || math.IsInf(i.Valor, 0) || math.Abs(i.Valor) >= 1e10 || i.PeriodoFim.Before(i.PeriodoInicio) {
+			return nil, ErrValidacao
+		}
+	}
+	for _, i := range p.Indicadores {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO indicadores.indicador_utilizacao
+			   (nome, ambito, valor, unidade, periodo_inicio, periodo_fim, calculado_em)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)
+			 ON DUPLICATE KEY UPDATE valor = VALUES(valor), unidade = VALUES(unidade),
+			   periodo_inicio = VALUES(periodo_inicio), calculado_em = VALUES(calculado_em)`,
+			i.Nome, i.Ambito, i.Valor, i.Unidade, i.PeriodoInicio.UTC(), i.PeriodoFim.UTC(), i.CalculadoEm.UTC()); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]any{"gravados": len(p.Indicadores)}, nil
 }
