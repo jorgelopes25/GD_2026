@@ -98,7 +98,7 @@ func TestEscalasPublicaTudoNaPrimeiraConsulta(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, reg, log)
+	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, segredoTeste, reg, log)
 	cons.consultar(context.Background())
 
 	escalas := prod.listaEscalas()
@@ -131,7 +131,7 @@ func TestEscalasSemAlteracoesNaoPublica(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, reg, log)
+	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, segredoTeste, reg, log)
 
 	// Primeira consulta.
 	cons.consultar(context.Background())
@@ -175,7 +175,7 @@ func TestEscalasAlteracaoPublicaApenasAlterado(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, reg, log)
+	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, segredoTeste, reg, log)
 
 	// Primeira consulta.
 	cons.consultar(context.Background())
@@ -213,7 +213,7 @@ func TestEscalas503PublicaAnomaliaUmaVez(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, reg, log)
+	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, segredoTeste, reg, log)
 
 	// Primeira falha.
 	cons.consultar(context.Background())
@@ -277,7 +277,7 @@ func TestEscalasRecuperacaoRepublicaTudo(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, reg, log)
+	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, segredoTeste, reg, log)
 
 	// Primeira consulta: publica 1.
 	cons.consultar(context.Background())
@@ -324,7 +324,7 @@ func TestEscalasInvalidaPublicaAnomalia(t *testing.T) {
 	}))
 	defer servidor.Close()
 
-	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, reg, log)
+	cons := NovoConsultorEscalas(servidor.URL, 10*time.Second, 24*time.Hour, 5*time.Second, rel, prod, segredoTeste, reg, log)
 	cons.consultar(context.Background())
 
 	anomalias := prod.listaAnomalias()

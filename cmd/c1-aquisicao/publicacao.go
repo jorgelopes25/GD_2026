@@ -7,6 +7,7 @@ import (
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/metricas"
+	"github.com/grupo4/pentagono-twinpark/internal/privacidade"
 )
 
 // PublicadorKafka é o que o publicador precisa do produtor. O kafka.Produtor real cumpre-a; os testes usam um falso.
@@ -86,6 +87,8 @@ func (p *Publicador) publicarAnomalia(ctx context.Context, a mensagens.Anomalia)
 	case a.EspacoID != nil:
 		chave = *a.EspacoID
 	}
+	// Ponto único de saída das anomalias da cadeia: o conteúdo original vai sem o viatura_id (RNF05).
+	a.PayloadOriginal = privacidade.LimparPayload(a.PayloadOriginal)
 	if _, err := p.produtor.Publicar(ctx, mensagens.TopicoAnomalias, chave, mensagens.TipoAnomalia, a); err != nil {
 		p.falhasPublicacao.Inc()
 		p.log.Error("anomalia não publicada", "anomalia_id", a.AnomaliaID, "erro", err)

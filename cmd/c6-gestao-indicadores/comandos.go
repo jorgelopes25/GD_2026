@@ -18,14 +18,15 @@ import (
 // grupoComandos é o grupo de consumidores dos comandos do Gestor no C6.
 const grupoComandos = "c6-gestao-indicadores"
 
-// prefixosComandos: o C6 trata indicadores.*, regras.* e alertas.* (a T34 acrescenta exportacao.*).
-var prefixosComandos = []string{"indicadores.", "regras.", "alertas."}
+// prefixosComandos: o C6 trata indicadores.*, regras.*, alertas.* e exportacao.*.
+var prefixosComandos = []string{"indicadores.", "regras.", "alertas.", "exportacao."}
 
 // Comandos trata os comandos do Gestor dirigidos ao C6.
 type Comandos struct {
-	bd      AcessoDados
-	alertas *Alertas
-	log     *slog.Logger
+	bd         AcessoDados
+	alertas    *Alertas
+	exportador *Exportador
+	log        *slog.Logger
 }
 
 func (c *Comandos) tratadores() map[string]gestor.TratadorComando {
@@ -34,6 +35,8 @@ func (c *Comandos) tratadores() map[string]gestor.TratadorComando {
 		"regras.listar":                c.listarRegras,
 		"regras.gravar":                c.gravarRegra,
 		"alertas.reconhecer":           c.reconhecerAlerta,
+		"exportacao.criar":             c.exportador.criar,
+		"exportacao.registar_descarga": c.exportador.registarDescarga,
 	}
 }
 

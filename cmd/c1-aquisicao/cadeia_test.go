@@ -202,6 +202,7 @@ func cadeiaRealFalsa(t *testing.T, t0 time.Time, produtor PublicadorKafka) (*Cad
 
 	cad := novaCadeia(entrada, 100, log, novoPublicador(produtor, reg, log),
 		&Validador{Inventario: inv, Config: cfg, Reg: reg},
+		&Pseudonimizador{Segredo: segredoTeste},
 		NovoDeduplicador(ttlDedup, maxDedup, rel, reg, log),
 		NovoOrdenador(janelaOrdenacao, rel, log),
 	)

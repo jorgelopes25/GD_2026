@@ -5,6 +5,8 @@ import { el, svg, substituir, tabela, hora, nome, numero, percentagem } from "./
 // LIMIAR_SATURACAO: o valor por omissão do C5 (a mensagem de previsão traz só risco_saturacao por ponto).
 const LIMIAR_SATURACAO = 0.9;
 
+export { iniciar } from "./exportacao.js";
+
 export function desenhar(tipos) {
   if (!tipos || tipos.has("INDICADOR")) desenharCartoes();
   if (!tipos || tipos.has("PREVISAO")) desenharPrevisao();

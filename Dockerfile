@@ -8,7 +8,8 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /out/servico ./cmd/${SERVICO}
 
 FROM alpine:3
-RUN adduser -D -H app
+# /dados/exportacoes é o volume do C6 e do C0 (T34): um volume novo herda o dono desta pasta.
+RUN adduser -D -H app && mkdir -p /dados/exportacoes && chown app:app /dados/exportacoes
 USER app
 COPY --from=build /out/servico /servico
 ENTRYPOINT ["/servico"]

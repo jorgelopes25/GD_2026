@@ -15,7 +15,7 @@ type Filtro interface {
 	Processar(ctx context.Context, entrada <-chan Item, saida chan<- Item, anomalias chan<- mensagens.Anomalia)
 }
 
-// Cadeia liga os filtros por canais: receber → validar → deduplicar → ordenar → publicar.
+// Cadeia liga os filtros por canais: receber → validar → pseudonimizar → deduplicar → ordenar → publicar.
 // A ordem é fixa e não se salta nenhuma etapa.
 type Cadeia struct {
 	entrada    chan Item

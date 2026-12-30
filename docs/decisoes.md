@@ -170,6 +170,29 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 
 ---
 
+## D12 — Pseudonimização na origem, exportação e conservação (T34)
+**Estado:** PROPOSTA
+**Contexto:** `eventos-validados` tem retenção infinita, porque é a origem do estado (event sourcing). Apagar dados pessoais depois de publicados não é possível sem quebrar esse princípio.
+**Decisão proposta:** o C1 troca o `viatura_id` por um pseudónimo (HMAC-SHA256 com segredo, `P-` e 16 hexadecimais) antes de publicar eventos e escalas. O C1 não arranca com um segredo de menos de 32 caracteres e avisa no log se for o de exemplo.
+**Desvios da especificação da T34:**
+- As anomalias publicavam o evento original com o `viatura_id` em claro, o que a especificação não previa. O valor passa a `"[removido]"`, mesmo em JSON truncado. Não leva pseudónimo, para não haver mais um sítio a limpar no fim do prazo.
+- Páginas de 2000 linhas em vez de 5000: com 5000, a resposta do C9 passava do limite de 1 MB de uma mensagem Kafka.
+- Máximo de `MAX_LINHAS_EXPORTACAO` (500 000) linhas por exportação, além dos 31 dias. O C0 espera até 60 s por `exportacao.criar`. Os comandos do C6 correm um de cada vez, por isso uma exportação grande atrasa os outros.
+- `exportacao.anonimizar_antigos` recebe o instante de corte (`antes_de`) e um limite de linhas, em vez de `dias`: o prazo é calculado com o relógio do C6 e as transações ficam curtas.
+- A conservação corre também no arranque do C6. Só com o ticker de 24 h, um serviço reiniciado todos os dias nunca apagava nada.
+- O CSV protege os textos que começam por `=`, `+`, `-` ou `@`, que uma folha de cálculo leria como fórmulas.
+- O segredo passa do C6 para o C1, o único que precisa dele.
+- `sql/operacional/16_exportacao.sql` acrescenta dois índices. Só corre em volumes novos; sem ele a exportação funciona, mas é mais lenta.
+- Interface na aba Indicadores («Exportar dados»), porque a O3.3.1.i pede uma.
+**Limites conhecidos:**
+- É pseudonimização, não anonimização: quem tiver o segredo e uma lista de matrículas consegue refazer a ligação.
+- Os pseudónimos ficam em `eventos-validados` sem prazo. Uma reconstrução do C2 volta a gravá-los na base de dados, até à passagem seguinte da conservação.
+- Dados anteriores à T34 continuam em claro nos volumes existentes. É preciso `make reset`. A exportação deixa em branco qualquer valor sem a forma de um pseudónimo.
+**RNF afetados:** RNF05, RNF04 (auditoria), RNF08.
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
 ## Pressupostos assumidos até à decisão
 
 Até a equipa decidir estas entradas, todas as tarefas seguem a arquitetura que já está no repositório (secção 3 de `docs/tarefas/00-CONTEXTO-AGENTE.md`):

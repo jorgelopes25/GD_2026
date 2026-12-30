@@ -782,6 +782,10 @@ Erros de validação (`ErroValidacao`) trazem `Motivo` (`CAMPO_EM_FALTA` ou `VAL
 }
 ```
 
+### Identificador da viatura (RNF05, T34)
+
+O `viatura_id` em claro só existe à entrada do C1 (evento físico e resposta de `GET /escalas`). Em `eventos-validados` e em `escalas` vai o pseudónimo: `P-` e 16 caracteres hexadecimais de HMAC-SHA256 com `SEGREDO_PSEUDONIMIZACAO`, por exemplo `P-9f86d081884c7d65`. Em `anomalias`, o `payload_original` leva `"[removido]"` no lugar do valor. Mudar o segredo muda todos os pseudónimos: os novos deixam de se ligar aos antigos.
+
 ## 5. Exemplos inválidos
 
 Usados pelos testes para confirmar o motivo devolvido pelo C1:
@@ -854,6 +858,10 @@ Códigos de erro: `NAO_ENCONTRADO`, `CONFLITO` (versão desatualizada, último e
 | `leitura.terminar_sessao` | leitura | `{}` |
 | `leitura.registar_auditoria` | leitura | `{auditoria_id}` |
 | `leitura.concluir_auditoria` | leitura | `{}` |
+| `exportacao.consultar_movimentos` / `consultar_indicadores` / `consultar_anomalias` | estado_virtual / indicadores | `{linhas, proximo}`, no máximo 2000 linhas por página; `proximo` nulo na última |
+| `exportacao.registar` | indicadores | `{}` (exportação e auditoria CRIADA na mesma transação) |
+| `exportacao.registar_descarga` | indicadores | `{exportacao_id, tipo, formato}` (auditoria DESCARREGADA), ou NAO_ENCONTRADO |
+| `exportacao.anonimizar_antigos` | estado_virtual, alocacao | `{eventos, escalas, restam}` |
 
 Regras:
 - `estado.registar_transicao` corre numa transação: evento processado (chave primária: repetido = DUPLICADO), estado do espaço (só muda se o último evento for o esperado), contador do parque (ultrapassar a capacidade = CONFLITO, e nada fica gravado) e sincronização da fonte.

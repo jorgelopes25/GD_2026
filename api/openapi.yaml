@@ -292,18 +292,43 @@ paths:
   /api/exportacoes:
     post:
       operationId: post_api_exportacoes
-      summary: Cria uma exportação anonimizada (exportacao.criar, T34)
-      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      summary: Cria uma exportação anonimizada (exportacao.criar)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, formato, desde, ate]
+              properties:
+                tipo: {type: string, enum: [MOVIMENTOS, INDICADORES, ANOMALIAS]}
+                formato: {type: string, enum: [CSV, JSON]}
+                desde: {type: string, format: date-time, description: inclusivo}
+                ate: {type: string, format: date-time, description: 'inclusivo; no máximo 31 dias depois de desde'}
       responses:
-        '201': {description: Criada}
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  exportacao_id: {type: string}
+                  linhas: {type: integer}
+        '400': {$ref: '#/components/responses/Erro'}
         '504': {$ref: '#/components/responses/Erro'}
   /api/exportacoes/{id}/ficheiro:
     get:
       operationId: get_api_exportacoes__ficheiro
-      summary: Obtém o ficheiro de uma exportação (exportacao.obter_ficheiro)
+      summary: Descarrega o ficheiro de uma exportação e regista a descarga (exportacao.registar_descarga)
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: Ficheiro}
+        '200':
+          description: Ficheiro, como anexo
+          content:
+            text/csv: {schema: {type: string}}
+            application/json: {schema: {type: array, items: {type: object}}}
+        '400': {$ref: '#/components/responses/Erro'}
         '404': {$ref: '#/components/responses/Erro'}
         '504': {$ref: '#/components/responses/Erro'}
   /api/simulacoes:

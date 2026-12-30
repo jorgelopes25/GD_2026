@@ -1,6 +1,6 @@
 // c1-aquisicao recebe eventos das fontes (HTTP e UDP), valida-os, deduplica-os, ordena-os e publica-os no Kafka.
-// A cadeia é receber → validar → deduplicar → ordenar → publicar; nesta tarefa só o validador faz trabalho,
-// e os outros filtros são passagens (T12 e T13 preenchem-nos).
+// A cadeia é receber → validar → pseudonimizar → deduplicar → ordenar → publicar. O viatura_id em claro não passa
+// do pseudonimizador (RNF05): sem SEGREDO_PSEUDONIMIZACAO com 32 ou mais caracteres, o serviço não arranca.
 //
 //	PORTA_SAUDE=8001 go run ./cmd/c1-aquisicao
 //	curl -si -X POST localhost:8081/eventos -d '{"evento_id":"EVT001",...}'
@@ -12,11 +12,13 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
+	"github.com/grupo4/pentagono-twinpark/internal/privacidade"
 	"github.com/grupo4/pentagono-twinpark/internal/servico"
 )
 
@@ -33,6 +35,13 @@ func correr(ctx context.Context, b *servico.Base) error {
 	portaZig := config.Inteiro("PORTA_UDP_ZIGSIM", 9001)
 	if tamanhoMax < 1 || capacidade < 1 {
 		return fmt.Errorf("TAMANHO_MAX_BYTES e CAPACIDADE_CANAL têm de ser positivos")
+	}
+	segredo := config.Texto("SEGREDO_PSEUDONIMIZACAO", "")
+	if err := privacidade.ValidarSegredo(segredo); err != nil {
+		return err
+	}
+	if strings.HasPrefix(segredo, "mudar-isto") {
+		b.Log.Warn("SEGREDO_PSEUDONIMIZACAO é o valor de exemplo: quem o conhecer consegue ligar pseudónimos a viaturas")
 	}
 
 	kcfg := kafka.Config{
@@ -100,6 +109,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 	janelaOrdenacao := config.Duracao("JANELA_ORDENACAO", 2*time.Second)
 	cadeia := novaCadeia(entrada, capacidade, b.Log, publicador,
 		&Validador{Inventario: inventario, Config: validacao, Reg: b.Metricas},
+		&Pseudonimizador{Segredo: []byte(segredo)},
 		NovoDeduplicador(ttlDedup, maxDedup, b.Relogio, b.Metricas, b.Log),
 		NovoOrdenador(janelaOrdenacao, b.Relogio, b.Log),
 	)
@@ -109,7 +119,7 @@ func correr(ctx context.Context, b *servico.Base) error {
 	periodoEscalas := config.Duracao("PERIODO_ESCALAS", 30*time.Second)
 	janelaEscalas := config.Duracao("JANELA_ESCALAS", 24*time.Hour)
 	timeoutEscalas := config.Duracao("TIMEOUT_ESCALAS", 5*time.Second)
-	consultorEscalas := NovoConsultorEscalas(urlEscalas, periodoEscalas, janelaEscalas, timeoutEscalas, b.Relogio, prod, b.Metricas, b.Log)
+	consultorEscalas := NovoConsultorEscalas(urlEscalas, periodoEscalas, janelaEscalas, timeoutEscalas, b.Relogio, prod, []byte(segredo), b.Metricas, b.Log)
 	go consultorEscalas.Executar(ctx)
 	// A cadeia não usa o contexto de paragem: esvazia-se sozinha. Só é cancelada se passar o prazo.
 	ctxCadeia, cancelarCadeia := context.WithCancel(context.Background())

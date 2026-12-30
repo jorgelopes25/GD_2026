@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/grupo4/pentagono-twinpark/internal/acessobd"
@@ -58,14 +60,16 @@ func correr(ctx context.Context, b *servico.Base) error {
 	}
 
 	deps := &Dependencias{
-		Comandos:       cliente,
-		Projecoes:      modelo.proj,
-		Difusor:        modelo.difusor,
-		Relogio:        b.Relogio,
-		Log:            b.Log,
-		TimeoutComando: timeout,
-		TLS:            usarTLS,
-		Metricas:       b.Metricas,
+		Comandos:          cliente,
+		Projecoes:         modelo.proj,
+		Difusor:           modelo.difusor,
+		Relogio:           b.Relogio,
+		Log:               b.Log,
+		TimeoutComando:    timeout,
+		TimeoutExportacao: config.Duracao("TIMEOUT_EXPORTACAO", 60*time.Second),
+		DirExportacoes:    config.Texto("DIR_EXPORTACOES", filepath.Join(os.TempDir(), "twinpark-exportacoes")),
+		TLS:               usarTLS,
+		Metricas:          b.Metricas,
 	}
 
 	if semAutenticacao {

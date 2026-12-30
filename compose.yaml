@@ -124,6 +124,7 @@ services:
       GESTOR_UTILIZADOR: ${GESTOR_UTILIZADOR}
       GESTOR_PALAVRA_PASSE: ${GESTOR_PALAVRA_PASSE}
       SESSAO_INATIVIDADE: 15m
+      DIR_EXPORTACOES: /dados/exportacoes
     volumes:
       - exportacoes:/dados/exportacoes:ro
 
@@ -141,6 +142,7 @@ services:
       PORTA_UDP_ZIGSIM: "9001"
       URL_ESCALAS: http://simulador:8090/escalas
       FICHEIRO_GEOFENCE: /dados/geofence.json
+      SEGREDO_PSEUDONIMIZACAO: ${SEGREDO_PSEUDONIMIZACAO}
     volumes:
       - ./dados:/dados:ro
 
@@ -187,8 +189,8 @@ services:
       <<: *env-comum
       PERIODO_INDICADORES: 30s
       JANELA_INDICADORES: 60m
-      SEGREDO_PSEUDONIMIZACAO: ${SEGREDO_PSEUDONIMIZACAO}
       DIR_EXPORTACOES: /dados/exportacoes
+      PRAZO_CONSERVACAO_DIAS: "30"
     volumes:
       - exportacoes:/dados/exportacoes
 

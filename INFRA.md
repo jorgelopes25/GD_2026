@@ -67,4 +67,4 @@ bash scripts/demo.sh                            # prepara a demonstração (apag
 - `docker compose down` e `make down` não param os contentores do perfil `teste`. Para isso, é preciso `--profile teste`.
 - Os comandos aos painéis dependem de `SINALIZACAO_ATIVA` no `c4-alocacao`. O `scripts/demo.sh` liga-os com `scripts/compose.demo.yaml`.
 
-Os segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`) vêm do `.env`. Nunca vão para o `compose.yaml`. O C0 recusa arrancar com `GESTOR_PALAVRA_PASSE` vazia ou igual a `mudar-isto`.
+Os segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`) vêm do `.env`. Nunca vão para o `compose.yaml`. O C0 recusa arrancar com `GESTOR_PALAVRA_PASSE` vazia ou igual a `mudar-isto`, e o C1 com um `SEGREDO_PSEUDONIMIZACAO` de menos de 32 caracteres.

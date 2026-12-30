@@ -81,6 +81,33 @@
         <div id="indicadores-cartoes" class="cartoes"></div>
         <h2>Previsão de ocupação</h2>
         <div id="indicadores-previsao"></div>
+        <section class="so-gestor" aria-labelledby="t-exportacao">
+          <h2 id="t-exportacao">Exportar dados</h2>
+          <p class="meta">As viaturas saem com pseudónimo. Cada exportação e cada descarga ficam registadas.</p>
+          <form id="exportacao-form" class="filtros">
+            <label>Dados
+              <select name="tipo">
+                <option value="MOVIMENTOS">Movimentos</option>
+                <option value="INDICADORES">Indicadores</option>
+                <option value="ANOMALIAS">Anomalias</option>
+              </select>
+            </label>
+            <label>Formato
+              <select name="formato"><option>CSV</option><option>JSON</option></select>
+            </label>
+            <label>Período
+              <select name="horas">
+                <option value="1">Última hora</option>
+                <option value="24">Último dia</option>
+                <option value="168">Última semana</option>
+                <option value="744">Últimos 31 dias</option>
+              </select>
+            </label>
+            <button type="submit" class="primario">Exportar</button>
+          </form>
+          <p id="exportacao-erro" class="erro" role="alert"></p>
+          <p id="exportacao-resultado" class="ok" role="status"></p>
+        </section>
       </section>
 
       <section id="vista-topologia" class="vista" data-vista="topologia" aria-labelledby="t-topologia" hidden>

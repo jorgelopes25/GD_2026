@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -92,4 +93,18 @@ func NovoID(agora time.Time) string {
 		}
 	}
 	return string(id[:])
+}
+
+// IDValido diz se s tem a forma de um identificador do NovoID: 26 caracteres do alfabeto Crockford. Usa-se antes de
+// pôr um identificador vindo de fora num caminho de ficheiro.
+func IDValido(s string) bool {
+	if len(s) != 26 {
+		return false
+	}
+	for _, c := range s {
+		if !strings.ContainsRune(alfabetoCrockford, c) {
+			return false
+		}
+	}
+	return true
 }

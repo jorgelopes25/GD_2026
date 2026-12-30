@@ -15,6 +15,7 @@ import (
 
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/metricas"
+	"github.com/grupo4/pentagono-twinpark/internal/privacidade"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 )
 
@@ -26,6 +27,7 @@ type ConsultorEscalas struct {
 	timeout        time.Duration
 	rel            relogio.Relogio
 	produtor       PublicadorKafka
+	segredo        []byte // pseudónimo do viatura_id (RNF05)
 	log            *slog.Logger
 	reg            *metricas.Registo
 	hashes         map[string]string // servico_id → hash dos campos
@@ -37,7 +39,7 @@ type ConsultorEscalas struct {
 
 // NovoConsultorEscalas cria um novo consultor de escalas.
 func NovoConsultorEscalas(urlEscalas string, periodo, janela, timeout time.Duration,
-	rel relogio.Relogio, produtor PublicadorKafka, reg *metricas.Registo, log *slog.Logger) *ConsultorEscalas {
+	rel relogio.Relogio, produtor PublicadorKafka, segredo []byte, reg *metricas.Registo, log *slog.Logger) *ConsultorEscalas {
 	return &ConsultorEscalas{
 		url:            urlEscalas,
 		periodo:        periodo,
@@ -45,6 +47,7 @@ func NovoConsultorEscalas(urlEscalas string, periodo, janela, timeout time.Durat
 		timeout:        timeout,
 		rel:            rel,
 		produtor:       produtor,
+		segredo:        segredo,
 		log:            log,
 		reg:            reg,
 		hashes:         make(map[string]string),
@@ -163,6 +166,9 @@ func (c *ConsultorEscalas) processarServicos(ctx context.Context, servicos []map
 			c.publicarAnomaliaValorInvalido(ctx, escala.ServicoID, err)
 			continue
 		}
+
+		// Daqui para a frente (hash, memória e tópico escalas) só existe o pseudónimo.
+		escala.ViaturaID = privacidade.Pseudonimizar(c.segredo, escala.ViaturaID)
 
 		vistos[escala.ServicoID] = true
 

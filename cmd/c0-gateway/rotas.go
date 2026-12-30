@@ -34,6 +34,9 @@ type Dependencias struct {
 	Relogio        relogio.Relogio
 	Log            *slog.Logger
 	TimeoutComando time.Duration
+	// Exportações (T34): prazo de exportacao.criar (0: o normal) e volume onde o C6 deixa os ficheiros.
+	TimeoutExportacao time.Duration
+	DirExportacoes    string
 	// Sessoes e Autenticador ficam a nil só com SEM_AUTENTICACAO=1 (desenvolvimento): tudo passa como GESTOR.
 	Sessoes      *Sessoes
 	Autenticador *Autenticador
@@ -95,8 +98,8 @@ func novoRouter(d *Dependencias) http.Handler {
 	mux.HandleFunc("POST /api/regras", d.exigir(d.comando("regras.gravar", http.StatusCreated, corpoEm("regra"))))
 	mux.HandleFunc("PUT /api/regras/{id}", d.exigir(d.comando("regras.gravar", http.StatusOK, idECorpo("id", "regra"))))
 	mux.HandleFunc("GET /api/anomalias", d.exigir(d.comando("indicadores.listar_anomalias", http.StatusOK, filtrosAnomalias)))
-	mux.HandleFunc("POST /api/exportacoes", d.exigir(d.comando("exportacao.criar", http.StatusCreated, corpoComo)))
-	mux.HandleFunc("GET /api/exportacoes/{id}/ficheiro", d.exigir(d.comando("exportacao.obter_ficheiro", http.StatusOK, idEm("id"))))
+	mux.HandleFunc("POST /api/exportacoes", d.exigir(d.comPrazoDeExportacao().comando("exportacao.criar", http.StatusCreated, corpoComo)))
+	mux.HandleFunc("GET /api/exportacoes/{id}/ficheiro", d.exigir(d.ficheiroExportacao))
 	mux.HandleFunc("GET /api/simulacoes", d.exigir(d.comando("simulacao.listar", http.StatusOK, semParametros)))
 	mux.HandleFunc("POST /api/simulacoes", d.exigir(d.comando("simulacao.criar", http.StatusCreated, corpoComo)))
 	mux.HandleFunc("POST /api/simulacoes/{id}/executar", d.exigir(d.comando("simulacao.executar", http.StatusOK, idEm("id"))))
@@ -188,21 +191,8 @@ func (d *Dependencias) comando(nome string, sucesso int, params func(http.Respon
 		if !ok {
 			return
 		}
-		ctx, cancelar := context.WithTimeout(r.Context(), d.TimeoutComando)
-		defer cancelar()
-		resp, err := d.Comandos.Enviar(ctx, nome, utilizadorDe(r), p)
-		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) {
-				d.Log.Warn("comando sem resposta a tempo", "comando", nome)
-				escreverErro(w, http.StatusGatewayTimeout, codigoTimeout, "o serviço não respondeu a tempo")
-				return
-			}
-			d.Log.Error("comando falhou", "comando", nome, "erro", err)
-			escreverErro(w, http.StatusInternalServerError, string(mensagens.CodigoErroInterno), "erro interno")
-			return
-		}
-		if !resp.Sucesso {
-			escreverErroDoServico(w, resp)
+		resp, ok := d.enviarComando(w, r, nome, p)
+		if !ok {
 			return
 		}
 		escreverDados(w, sucesso, resp.Dados)
