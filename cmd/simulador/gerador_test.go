@@ -121,14 +121,23 @@ func TestDemoSemEventosDoLUG007DepoisDoMinutoTres(t *testing.T) {
 	}
 }
 
+// O evento do sensor desconhecido tem de chegar ao C1 à hora certa e intacto: se saísse adiantado, a anomalia seria
+// TIMESTAMP_FUTURO e não SENSOR_DESCONHECIDO.
 func TestDemoTemEventoDeSensorFantasma(t *testing.T) {
 	p := planoCompleto(t, 42, nil)
+	encontrados := 0
 	for _, m := range p.Mensagens {
-		if m.Evento.FonteID == "SENSOR-FANTASMA" {
-			return
+		if m.Evento.FonteID != "SENSOR-FANTASMA" || temFalha(m, falhaDuplicado) {
+			continue
+		}
+		encontrados++
+		if !m.Envio.Equal(m.Evento.Timestamp) {
+			t.Errorf("SENSOR-FANTASMA enviado em %s; esperado no instante do evento, %s", m.Envio, m.Evento.Timestamp)
 		}
 	}
-	t.Fatal("nenhum evento do SENSOR-FANTASMA")
+	if encontrados != 1 {
+		t.Fatalf("%d eventos do SENSOR-FANTASMA; esperado 1", encontrados)
+	}
 }
 
 func TestEventosTemIDDeterministaPorFonte(t *testing.T) {

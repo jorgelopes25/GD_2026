@@ -223,6 +223,7 @@ services:
 
   simulador:
     <<: *servico-go
+    restart: "no"                    # corre o cenário uma vez; com reinício, a demonstração recomeçava sozinha
     profiles: [teste]
     build: { context: ., args: { SERVICO: simulador } }
     ports:
@@ -232,6 +233,7 @@ services:
       URL_C1: http://c1-aquisicao:8081
       CENARIO: /cenarios/demo.json
       SEMENTE: "42"
+      SAIDA_RESUMO: /tmp/resumo_simulacao.json   # o utilizador da imagem não pode escrever em /
     volumes:
       - ./cenarios:/cenarios:ro
       - ./dados:/dados:ro

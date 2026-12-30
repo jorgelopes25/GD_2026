@@ -28,7 +28,8 @@ const atrasoForaDeOrdem = 3*time.Second + 500*time.Millisecond
 const variantesInvalidas = 4
 
 // aplicarFalhas injeta as falhas do cenário sobre o plano, depois da geração, com o mesmo RNG.
-// Ordem: duplicados, fora de ordem, inválidos, falha de fonte. Os sensores desconhecidos já estão no plano.
+// Ordem: duplicados, fora de ordem, inválidos, falha de fonte. Os sensores desconhecidos já estão no plano e saem à
+// hora certa e com o corpo intacto: adiantados ou corrompidos, o C1 recusava-os por outro motivo (TIMESTAMP_FUTURO).
 func aplicarFalhas(p *Plano, f dadosref.Falhas, rng *rand.Rand) {
 	base := len(p.Mensagens)
 
@@ -50,6 +51,9 @@ func aplicarFalhas(p *Plano, f dadosref.Falhas, rng *rand.Rand) {
 	if f.ForaDeOrdemPct > 0 {
 		porEspaco := map[string][]int{}
 		for i := 0; i < base; i++ {
+			if temFalha(p.Mensagens[i], falhaSensorDesconhecido) {
+				continue
+			}
 			esp := p.Mensagens[i].Evento.EspacoID
 			porEspaco[esp] = append(porEspaco[esp], i)
 		}
@@ -78,7 +82,7 @@ func aplicarFalhas(p *Plano, f dadosref.Falhas, rng *rand.Rand) {
 	if f.InvalidosPct > 0 {
 		variante := 0
 		for i := 0; i < base; i++ {
-			if rng.IntN(100) >= f.InvalidosPct {
+			if rng.IntN(100) >= f.InvalidosPct || temFalha(p.Mensagens[i], falhaSensorDesconhecido) {
 				continue
 			}
 			corromper(&p.Mensagens[i], variante)

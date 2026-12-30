@@ -83,8 +83,31 @@ func TestInvalidosRodamPelasQuatroVariantes(t *testing.T) {
 	if _, err := valido(p.Mensagens[0].Corpo); err == nil {
 		t.Fatal("a 1.ª mensagem devia ser a variante sem fonte_id")
 	}
-	if p.Falhas["invalido"] != len(p.Mensagens) {
-		t.Fatalf("falhas inválidas = %d; esperado %d", p.Falhas["invalido"], len(p.Mensagens))
+	// Todas menos a do sensor desconhecido, que tem de chegar intacta.
+	if esperado := len(p.Mensagens) - p.Falhas[falhaSensorDesconhecido]; p.Falhas["invalido"] != esperado {
+		t.Fatalf("falhas inválidas = %d; esperado %d", p.Falhas["invalido"], esperado)
+	}
+}
+
+func TestSensorDesconhecidoNaoLevaOutrasFalhas(t *testing.T) {
+	p := planoSemFalhas(t)
+	aplicarFalhas(p, falhasSo(func(f *dadosref.Falhas) { f.ForaDeOrdemPct, f.InvalidosPct = 100, 100 }), rand.New(rand.NewPCG(1, 0)))
+
+	encontrados := 0
+	for _, m := range p.Mensagens {
+		if !temFalha(m, falhaSensorDesconhecido) {
+			continue
+		}
+		encontrados++
+		if !m.Envio.Equal(m.Evento.Timestamp) {
+			t.Errorf("%s enviado em %s; esperado %s", m.Evento.FonteID, m.Envio, m.Evento.Timestamp)
+		}
+		if _, err := valido(m.Corpo); err != nil {
+			t.Errorf("%s foi corrompido: %v", m.Evento.FonteID, err)
+		}
+	}
+	if encontrados == 0 {
+		t.Fatal("o plano do demo devia ter um sensor desconhecido")
 	}
 }
 
