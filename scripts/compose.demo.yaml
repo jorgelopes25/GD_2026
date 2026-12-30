@@ -1,0 +1,7 @@
+# Compose da demonstração (T39): scripts/demo.sh junta-o ao compose.yaml.
+# Liga os comandos aos painéis (C4 → C8 → emulador), que no compose.yaml podem estar desligados.
+
+services:
+  c4-alocacao:
+    environment:
+      SINALIZACAO_ATIVA: "true"

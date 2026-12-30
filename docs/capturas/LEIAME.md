@@ -14,3 +14,6 @@ Tiradas com o Chrome headless sobre a stack local (C9, C3, C1, C2, C5, C6, simul
 
 ## T29
 - `t29-paineis.png`: página do emulador do gateway (`http://localhost:8095/`) durante o cenário demo, depois de o Gestor confirmar a realocação: SINAL-CAIS04 ATRIBUIDO S011 e SINAL-CAIS03 OCUPADO (o S010 ainda lá está).
+
+## T39 (guião da demonstração), 2026-12-30
+`t39-passo*.png`: ensaio completo do cenário demo com o Chrome headless, num sistema preparado com `scripts/demo.sh`. Nada foi injetado no browser. O número é o do passo em [`docs/demo.md`](../demo.md).

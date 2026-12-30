@@ -38,18 +38,33 @@ make help                                        # todos os atalhos do Makefile
 - `Dockerfile` — imagem de qualquer serviço: `docker build --build-arg SERVICO=c1-aquisicao .`
 
 ## Serviços (perfis do Compose)
-O `compose.yaml` tem uma entrada por serviço Go, todas com o mesmo Dockerfile (`SERVICO` = pasta em `cmd/`).
+O `compose.yaml` tem uma entrada por serviço Go, todas com o mesmo Dockerfile (`SERVICO` = pasta em `cmd/`). Todos respondem a `/saude` e `/metricas` na porta 8000, dentro do contentor.
 
-- Perfil `servicos`: os dez serviços de produção (`c0-gateway` a `c9-acesso-dados`). **Ficam fora do `up -d` simples** enquanto não existirem, porque a construção falharia.
-- Perfil `teste`: `simulador` e `emulador-gateway`.
-
-Quando um serviço fica pronto (a sua tarefa termina), retira-se o perfil `servicos` da entrada dele em `compose.yaml`. Por exemplo, para o C1, `profiles: [servicos]` passa a não existir, e `docker compose up -d` passa a incluí-lo.
+| Serviço | Perfil | Porta no Mac | Função |
+|---|---|---|---|
+| c0-gateway | — | 8080 | aplicação do Gestor, API REST, SSE, ecrã do condutor |
+| c1-aquisicao | — | 8081/tcp, 9000/udp, 9001/udp | eventos por HTTP e UDP; ZIG SIM na 9001 |
+| c2-estado-virtual | — | — | estado de cada espaço e do parque |
+| c3-topologia | — | — | carrega e publica a topologia de `dados/` |
+| c4-alocacao | — | — | atribuição, conflitos, realocação, comandos aos painéis |
+| c5-previsao | — | — | previsão de lotação |
+| c6-gestao-indicadores | — | — | indicadores, anomalias, alertas |
+| c8-atuacao | — | — | envia os comandos aos painéis (precisa do `emulador-gateway`) |
+| c9-acesso-dados | — | — | único com acesso ao `mysql-operacional`; 2 réplicas |
+| c7-simulacao | `servicos` | — | **ainda não existe** (T35) |
+| simulador | `teste` | 8090 | mundo físico simulado e escala horária |
+| emulador-gateway | `teste` | 8095 | painéis de sinalização emulados |
 
 ```bash
-docker compose --profile servicos up -d --build      # todos os serviços de produção
-docker compose --profile teste up -d --build         # simulador e emulador
-docker compose --profile servicos config --services  # lista os dez serviços
+docker compose up -d --build                    # infraestrutura e serviços, sem simulador nem emulador
+docker compose --profile teste up -d --build    # o mesmo, mais o simulador e o emulador
+docker compose --profile teste stop simulador   # para o mundo físico
+docker compose --profile teste down             # para tudo e mantém os dados
+bash scripts/demo.sh                            # prepara a demonstração (apaga os dados)
 ```
 
-Variáveis de ambiente de segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`) vêm do `.env`. Nunca vão para o `compose.yaml`.
+- **Não usar `--profile servicos` até a T35 estar feita**: a construção do `c7-simulacao` falha, porque não há código.
+- `docker compose down` e `make down` não param os contentores do perfil `teste`. Para isso, é preciso `--profile teste`.
+- Os comandos aos painéis dependem de `SINALIZACAO_ATIVA` no `c4-alocacao`. O `scripts/demo.sh` liga-os com `scripts/compose.demo.yaml`.
 
+Os segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`) vêm do `.env`. Nunca vão para o `compose.yaml`. O C0 recusa arrancar com `GESTOR_PALAVRA_PASSE` vazia ou igual a `mudar-isto`.

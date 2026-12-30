@@ -157,6 +157,19 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 
 ---
 
+## D11 — Preparação da demonstração (T39): desvios da especificação
+**Estado:** PROPOSTA
+**Contexto:** A especificação da T39 foi escrita antes de os serviços saírem do perfil `servicos` e parte do princípio de que o C7 existe.
+**Desvios:**
+- `scripts/demo.sh` não usa `--profile servicos` nem `make reset`: a construção do C7, que não tem código, falharia, e o `make reset` não apaga os contentores do perfil `teste`. Usa `docker compose --profile teste down -v`, levanta os serviços sem perfil e o `emulador-gateway`.
+- Constrói as imagens antes de apagar os dados e pede confirmação se já houver contentores do projeto (`--sim` salta a pergunta).
+- `scripts/compose.demo.yaml` liga `SINALIZACAO_ATIVA` no C4. Assim os painéis funcionam na demonstração, qualquer que seja o valor no `compose.yaml`. Pressupõe a opção A da D2.
+- Sem `.env`, cria-o com uma `GESTOR_PALAVRA_PASSE` aleatória, como o script da T36.
+**RNF afetados:** RNF07; RNF12 (sinalização, ver D2).
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
 ## Pressupostos assumidos até à decisão
 
 Até a equipa decidir estas entradas, todas as tarefas seguem a arquitetura que já está no repositório (secção 3 de `docs/tarefas/00-CONTEXTO-AGENTE.md`):

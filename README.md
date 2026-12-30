@@ -17,6 +17,15 @@ make help                # lista os restantes atalhos
 
 Detalhes da infraestrutura, portas e comandos: [INFRA.md](INFRA.md).
 
+## Demonstração
+
+```bash
+bash scripts/demo.sh                              # prepara tudo; apaga os dados anteriores
+docker compose --profile teste up -d --no-deps simulador    # minuto 0
+```
+
+A aplicação fica em `http://localhost:8080`. O guião de 15 minutos, com o que fazer, dizer e ver em cada passo, está em [docs/demo.md](docs/demo.md).
+
 ## Componentes
 
 | Pasta | Componente | Responsabilidade |
@@ -37,6 +46,7 @@ Detalhes da infraestrutura, portas e comandos: [INFRA.md](INFRA.md).
 ## Documentação
 
 - [INFRA.md](INFRA.md) — infraestrutura do protótipo, portas e comandos úteis.
+- [docs/demo.md](docs/demo.md) — guião da demonstração e o que fazer se algo correr mal.
 - [docs/TAREFAS_MVP.md](docs/TAREFAS_MVP.md) — definição do MVP, marcos e divisão de tarefas.
 - [docs/tarefas/00-CONTEXTO-AGENTE.md](docs/tarefas/00-CONTEXTO-AGENTE.md) — convenções, contratos e regras comuns às tarefas.
 - [docs/decisoes.md](docs/decisoes.md) — divergências entre o relatório M2 e o repositório, à espera de decisão da equipa.
