@@ -170,7 +170,7 @@ services:
       PERIODO_ALOCACAO: 15s
       HORIZONTE_ALOCACAO: 10m
       HORIZONTE_CONFLITO: 5m
-      SINALIZACAO_ATIVA: "false"
+      SINALIZACAO_ATIVA: "true"
       VALIDADE_COMANDO: 60s
 
   c5-previsao:
