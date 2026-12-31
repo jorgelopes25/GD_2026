@@ -17,8 +17,7 @@ type Produtor struct {
 
 // NovoProdutor cria um produtor ligado aos brokers de cfg.
 func NovoProdutor(cfg Config) (*Produtor, error) {
-	opts := append(cfg.opcoesBase(), kgo.RequiredAcks(kgo.AllISRAcks()))
-	cl, err := kgo.NewClient(opts...)
+	cl, err := cfg.NovoCliente(kgo.RequiredAcks(kgo.AllISRAcks()))
 	if err != nil {
 		return nil, fmt.Errorf("criar produtor Kafka: %w", err)
 	}

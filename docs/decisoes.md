@@ -36,7 +36,7 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 **Opções:**
 - A) Reformular o RNF12 para "O sistema não envia comandos a cancelas, barreiras ou sensores. Só pode enviar estados a atuadores de sinalização (`SINALIZACAO`) registados na topologia." — mantém a sinalização, que é útil para o Gestor e para o cenário de realocação (`CAIS04`). Prós: fica coerente com o código. Contras: o RNF12 deixa de ser absoluto, e é preciso justificar a exceção no relatório.
 - B) Retirar o C8, a tabela `atuador`, o tópico `comandos-atuacao` e o emulador — o RNF12 fica como está. Prós: a restrição é total e simples de defender. Contras: perde-se a ligação a painéis de sinalização, que é MVP+; é preciso remover código e SQL já planeado.
-**Recomendação:** Opção A, com garantia em três sítios: ENUM `SINALIZACAO` na base de dados (`topologia.atuador`), verificação no C8 antes de cada envio (T29) e ACL do Kafka que só deixa o C8 escrever em `comandos-atuacao` (T38). O C8 é MVP+, por isso a opção B continua possível sem bloquear o MVP. A equipa deve decidir se a reformulação passa pelo relatório antes da entrega.
+**Recomendação:** Opção A, com garantia em três sítios: ENUM `SINALIZACAO` na base de dados (`topologia.atuador`), verificação no C8 antes de cada envio (T29) e ACL do Kafka que só deixa o C4 escrever em `comandos-atuacao` e o C8 ler (T38). O C8 é MVP+, por isso a opção B continua possível sem bloquear o MVP. A equipa deve decidir se a reformulação passa pelo relatório antes da entrega.
 **Consequências:** Texto do RNF12 e secção 4.6 do relatório (T40); `topologia.atuador`, `alocacao.comando_sinalizacao` (T05, T28); `c8-atuacao` e `emulador-gateway` (T29); ACL (T38).
 **RNF afetados:** RNF12.
 **Decidido por / em:** _(preencher pela equipa)_
@@ -212,6 +212,22 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 - `POST /api/simulacoes/{id}/executar` responde 202, porque a simulação corre em segundo plano. Uma paragem do C7 a meio deixa o cenário `FALHADO`, e pode voltar a executar-se.
 **Limites conhecidos:** a igualdade byte a byte vale para a mesma versão do motor. Se as regras mudarem, os resultados antigos não se repetem.
 **RNF afetados:** RNF10, RNF11, RNF05.
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
+## D14 — Autenticação e ACL do Kafka (T38)
+**Estado:** PROPOSTA
+**Contexto:** A especificação da T38 não funciona à letra num broker com um só nó, e a tabela de tópicos do contexto não coincidia com o que o código faz.
+**Desvios:**
+- `KAFKA_SUPER_USERS` é `User:admin;User:ANONYMOUS`, e não só `User:admin`. Os listeners `CONTROLLER` e `INTERBROKER` são PLAINTEXT, como a especificação pede, e nesses o utilizador é sempre `ANONYMOUS`. Sem a permissão, o broker recusava-se a si próprio. Para não abrir uma porta, os dois só escutam em `127.0.0.1` dentro do contentor. Pela `INTERNA` e pela `EXTERNA` ninguém entra como `ANONYMOUS`.
+- O `kafka-init` partilha a rede do contentor do Kafka e usa o `INTERBROKER`. É a forma de criar o primeiro utilizador sem uma palavra-passe prévia.
+- As ACL seguem o que cada serviço usa de facto: o C6 lê `escalas` (o contexto não o dizia), e o C1 e o C8 não usam o C9 (o contexto admitia-o). As tabelas do contexto e de `docs/contratos.md` foram corrigidas.
+- O `criar_acls.sh` também retira as ACL que não estão na tabela. Uma permissão criada à mão desaparece no arranque seguinte.
+- `scripts/segredos_kafka.sh` acrescenta ao `.env` as 11 palavras-passe em falta. `make up`, a demonstração e os testes chamam-no.
+- As ferramentas de linha de comandos e os testes entram como `admin`.
+**Limites conhecidos:** não há TLS, e o C9 não distingue que operações cada serviço pode pedir (`docs/seguranca_kafka.md`).
+**RNF afetados:** RNF04, RNF10, RNF12.
 **Decidido por / em:** _(preencher pela equipa)_
 
 ---

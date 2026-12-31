@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cria os tópicos da Tabela 28 com 2 partições (Anexo A.8). Pode correr várias vezes.
 set -euo pipefail
-BS="${BOOTSTRAP:-kafka:9092}"
+BS="${BOOTSTRAP:-127.0.0.1:9091}"
 KT=/opt/kafka/bin/kafka-topics.sh
 
 criar() {   # criar <tópico> [configuração]

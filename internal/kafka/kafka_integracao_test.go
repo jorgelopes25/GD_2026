@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kadm"
-	"github.com/twmb/franz-go/pkg/kgo"
 
 	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
@@ -22,17 +21,19 @@ import (
 
 func configTeste(t *testing.T) Config {
 	t.Helper()
+	config.CarregarEnv("../../.env") // palavras-passe do Kafka
 	return Config{
-		Brokers:   config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}),
-		Origem:    "teste-integracao",
-		Instancia: fmt.Sprint("t-", time.Now().UnixNano()),
+		Brokers:    config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}),
+		Origem:     "teste-integracao",
+		Instancia:  fmt.Sprint("t-", time.Now().UnixNano()),
+		Utilizador: UtilizadorAdmin, // cria e apaga tópicos
 	}
 }
 
 // topicoTemporario cria um tópico só para o teste, com 2 partições como os do sistema, e apaga-o no fim.
 func topicoTemporario(t *testing.T, cfg Config) string {
 	t.Helper()
-	cl, err := kgo.NewClient(cfg.opcoesBase()...)
+	cl, err := cfg.NovoCliente()
 	if err != nil {
 		t.Fatal(err)
 	}

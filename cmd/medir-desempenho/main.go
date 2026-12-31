@@ -105,7 +105,7 @@ func medir(o opcoes) error {
 
 	// Seguir os dois tópicos desde o fim, antes de enviar o primeiro evento.
 	in := &instantes{recebido: map[string]time.Time{}, publicado: map[string]time.Time{}, estado: map[string]time.Time{}}
-	kcfg := kafka.Config{Brokers: config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}), Origem: "medir-desempenho",
+	kcfg := kafka.Config{Brokers: config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}), Origem: "medir-desempenho", Utilizador: kafka.UtilizadorAdmin,
 		Instancia: "medicao", Log: registo.Novo("medir-desempenho", "medicao", "warn")}
 	cons, err := kafka.NovoConsumidor(kcfg, []string{mensagens.TopicoEventosValidados, mensagens.TopicoEstado}, kafka.DesdeOFim())
 	if err != nil {

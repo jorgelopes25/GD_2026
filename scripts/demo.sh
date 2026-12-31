@@ -28,6 +28,7 @@ if grep -Eq '^GESTOR_PALAVRA_PASSE=(mudar-isto)?$' .env; then
   exit 1
 fi
 
+bash scripts/segredos_kafka.sh      # palavras-passe do Kafka que ainda não estejam no .env (T38)
 export COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml:scripts/compose.demo.yaml}"
 compose() { docker compose --profile teste "$@"; }
 

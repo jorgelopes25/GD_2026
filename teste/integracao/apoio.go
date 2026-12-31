@@ -89,7 +89,7 @@ func novoAmbiente() (*Ambiente, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ler o .env (o script copia o .env.example se não existir): %w", err)
 	}
-	for _, chave := range []string{"MYSQL_ROOT_PASSWORD", "GESTOR_UTILIZADOR", "GESTOR_PALAVRA_PASSE"} {
+	for _, chave := range []string{"MYSQL_ROOT_PASSWORD", "GESTOR_UTILIZADOR", "GESTOR_PALAVRA_PASSE", "KAFKA_SENHA_ADMIN"} {
 		if env[chave] == "" {
 			return nil, fmt.Errorf("o .env não tem %s", chave)
 		}
@@ -103,7 +103,8 @@ func novoAmbiente() (*Ambiente, error) {
 		return nil, err
 	}
 	prod, err := kafka.NovoProdutor(kafka.Config{Brokers: strings.Split(kafkaBrokers, ","),
-		Origem: "teste-integracao", Instancia: "teste-integracao"})
+		Origem: "teste-integracao", Instancia: "teste-integracao",
+		Utilizador: kafka.UtilizadorAdmin, Senha: env["KAFKA_SENHA_ADMIN"]})
 	if err != nil {
 		return nil, err
 	}

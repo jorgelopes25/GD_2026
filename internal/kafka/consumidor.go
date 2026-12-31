@@ -117,13 +117,12 @@ func NovoConsumidor(cfg Config, topicos []string, opcoes ...OpcaoConsumidor) (*C
 		if o.modo == inicioNoFim {
 			reposicao = kgo.NewOffset().AtEnd()
 		}
-		opts := append(cfg.opcoesBase(),
+		cl, err := cfg.NovoCliente(
 			kgo.ConsumerGroup(o.grupo),
 			kgo.ConsumeTopics(topicos...),
 			kgo.DisableAutoCommit(),
 			kgo.ConsumeResetOffset(reposicao),
 		)
-		cl, err := kgo.NewClient(opts...)
 		if err != nil {
 			return nil, fmt.Errorf("criar consumidor do grupo %s: %w", o.grupo, err)
 		}
@@ -134,7 +133,7 @@ func NovoConsumidor(cfg Config, topicos []string, opcoes ...OpcaoConsumidor) (*C
 	if err != nil {
 		return nil, err
 	}
-	cl, err := kgo.NewClient(append(cfg.opcoesBase(), kgo.ConsumePartitions(particoes))...)
+	cl, err := cfg.NovoCliente(kgo.ConsumePartitions(particoes))
 	if err != nil {
 		return nil, fmt.Errorf("criar consumidor sem grupo: %w", err)
 	}
@@ -146,7 +145,7 @@ func listarParticoes(cfg Config, topicos []string, o opcoesConsumidor) (map[stri
 	ctx, cancelar := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelar()
 
-	cl, err := kgo.NewClient(cfg.opcoesBase()...)
+	cl, err := cfg.NovoCliente()
 	if err != nil {
 		return nil, fmt.Errorf("ligar ao broker para listar partições: %w", err)
 	}

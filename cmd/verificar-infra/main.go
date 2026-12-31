@@ -17,7 +17,8 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/twmb/franz-go/pkg/kadm"
-	"github.com/twmb/franz-go/pkg/kgo"
+
+	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 )
 
 func main() {
@@ -40,7 +41,8 @@ func main() {
 }
 
 func verificarKafka(ctx context.Context, brokers string) bool {
-	cl, err := kgo.NewClient(kgo.SeedBrokers(strings.Split(brokers, ",")...))
+	cl, err := kafka.Config{Brokers: strings.Split(brokers, ","), Origem: "verificar-infra", Instancia: "anfitriao",
+		Utilizador: kafka.UtilizadorAdmin}.NovoCliente()
 	if err != nil {
 		fmt.Println("✗ Kafka:", err)
 		return false

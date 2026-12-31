@@ -31,10 +31,11 @@ func main() {
 	log := registo.Novo("medir-c9", "medicao", "warn")
 
 	cli, err := acessobd.Novo(kafka.Config{
-		Brokers:   config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}),
-		Origem:    "medir-c9",
-		Instancia: "medicao",
-		Log:       log,
+		Brokers:    config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}),
+		Origem:     "medir-c9",
+		Utilizador: kafka.UtilizadorAdmin,
+		Instancia:  "medicao",
+		Log:        log,
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "ligar ao C9:", err)

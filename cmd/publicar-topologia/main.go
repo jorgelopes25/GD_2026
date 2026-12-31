@@ -42,10 +42,11 @@ func correr(log *slog.Logger) error {
 	}
 
 	kcfg := kafka.Config{
-		Brokers:   config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}),
-		Origem:    "publicar-topologia",
-		Instancia: "desenvolvimento",
-		Log:       log,
+		Brokers:    config.Lista("KAFKA_BROKERS", []string{"localhost:9094"}),
+		Origem:     "publicar-topologia",
+		Utilizador: kafka.UtilizadorAdmin,
+		Instancia:  "desenvolvimento",
+		Log:        log,
 	}
 	prod, err := kafka.NovoProdutor(kcfg)
 	if err != nil {

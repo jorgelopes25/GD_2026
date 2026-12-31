@@ -7,15 +7,18 @@ help: ## Lista os alvos disponíveis
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_%-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 up: ## Arranca a infraestrutura (Kafka e MySQL)
+	@bash scripts/segredos_kafka.sh
 	docker compose up -d
 
 up-teste: ## Arranca a infraestrutura e os serviços do perfil teste, com build
+	@bash scripts/segredos_kafka.sh
 	docker compose --profile teste up -d --build
 
 down: ## Para os contentores (mantém os dados)
 	docker compose down
 
 reset: ## Apaga volumes e recria tudo (os scripts SQL voltam a correr)
+	@bash scripts/segredos_kafka.sh
 	docker compose down -v && docker compose up -d
 
 ps: ## Estado dos contentores

@@ -13,7 +13,6 @@ import (
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 	"github.com/grupo4/pentagono-twinpark/internal/relogio"
 	"github.com/twmb/franz-go/pkg/kadm"
-	"github.com/twmb/franz-go/pkg/kgo"
 )
 
 // Cliente envia pedidos para um tópico e recebe as respostas de outro.
@@ -70,7 +69,7 @@ func relogioDe(cfg kafka.Config) relogio.Relogio {
 // posicoesDoFim devolve, por partição, a posição do último registo. ComPosicoes começa em posição+1, ou seja,
 // no fim atual do tópico.
 func posicoesDoFim(ctx context.Context, cfg kafka.Config, topico string) (map[string]map[int32]int64, error) {
-	cl, err := kgo.NewClient(kgo.SeedBrokers(cfg.Brokers...))
+	cl, err := cfg.NovoCliente()
 	if err != nil {
 		return nil, fmt.Errorf("ligar ao broker: %w", err)
 	}

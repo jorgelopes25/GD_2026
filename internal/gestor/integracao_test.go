@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
@@ -25,7 +26,8 @@ func configTeste(origem, instancia string) kafka.Config {
 	if v := os.Getenv("KAFKA_BROKERS"); v != "" {
 		brokers = v
 	}
-	return kafka.Config{Brokers: strings.Split(brokers, ","), Origem: origem, Instancia: instancia}
+	config.CarregarEnv("../../.env") // palavra-passe do admin: o grupo e o serviço deste teste não têm ACL
+	return kafka.Config{Brokers: strings.Split(brokers, ","), Origem: origem, Instancia: instancia, Utilizador: kafka.UtilizadorAdmin}
 }
 
 func TestComandoDoGestorAChegaAoServicoERespondeDeVolta(t *testing.T) {

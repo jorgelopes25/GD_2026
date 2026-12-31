@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kadm"
-	"github.com/twmb/franz-go/pkg/kgo"
 
+	"github.com/grupo4/pentagono-twinpark/internal/config"
 	"github.com/grupo4/pentagono-twinpark/internal/kafka"
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
@@ -36,14 +36,15 @@ func brokersTeste() []string {
 }
 
 func configTeste(origem, instancia string) kafka.Config {
-	return kafka.Config{Brokers: brokersTeste(), Origem: origem, Instancia: instancia}
+	config.CarregarEnv("../../.env") // palavra-passe do admin, que cria e apaga os tópicos
+	return kafka.Config{Brokers: brokersTeste(), Origem: origem, Instancia: instancia, Utilizador: kafka.UtilizadorAdmin}
 }
 
 // topicosTemporarios cria um tópico de pedidos e um de respostas só para o teste (2 partições, como os do sistema) e
 // apaga-os no fim.
 func topicosTemporarios(t *testing.T) (pedidos, respostas string) {
 	t.Helper()
-	cl, err := kgo.NewClient(kgo.SeedBrokers(brokersTeste()...))
+	cl, err := configTeste("teste-integracao", "topicos").NovoCliente()
 	if err != nil {
 		t.Fatal(err)
 	}

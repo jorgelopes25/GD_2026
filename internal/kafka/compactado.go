@@ -18,7 +18,7 @@ import (
 // essa posição alimenta ComPosicoes.
 // Se f devolver erro, a leitura para e o erro é devolvido. Quem chama deve usar um contexto com prazo.
 func CarregarAteAoFim(ctx context.Context, cfg Config, topicos []string, f func(Mensagem) error) (map[string]map[int32]int64, error) {
-	admin, err := kgo.NewClient(cfg.opcoesBase()...)
+	admin, err := cfg.NovoCliente()
 	if err != nil {
 		return nil, fmt.Errorf("ligar ao broker: %w", err)
 	}
@@ -57,7 +57,7 @@ func CarregarAteAoFim(ctx context.Context, cfg Config, topicos []string, f func(
 		return posicoes, nil
 	}
 
-	cons, err := kgo.NewClient(append(cfg.opcoesBase(), kgo.ConsumePartitions(particoes))...)
+	cons, err := cfg.NovoCliente(kgo.ConsumePartitions(particoes))
 	if err != nil {
 		return nil, fmt.Errorf("criar leitor: %w", err)
 	}
@@ -111,7 +111,7 @@ func CarregarAteAoFim(ctx context.Context, cfg Config, topicos []string, f func(
 // longa (o C6, T31), sem os ler desde o início. Devolve as posições para ComPosicoes, como CarregarAteAoFim: uma
 // partição sem registos depois de t fica na posição anterior à marca de água, e o seguimento começa no fim.
 func CarregarDesdeInstante(ctx context.Context, cfg Config, topicos []string, t time.Time, f func(Mensagem) error) (map[string]map[int32]int64, error) {
-	admin, err := kgo.NewClient(cfg.opcoesBase()...)
+	admin, err := cfg.NovoCliente()
 	if err != nil {
 		return nil, fmt.Errorf("ligar ao broker: %w", err)
 	}
@@ -158,7 +158,7 @@ func CarregarDesdeInstante(ctx context.Context, cfg Config, topicos []string, t 
 		return posicoes, nil
 	}
 
-	cons, err := kgo.NewClient(append(cfg.opcoesBase(), kgo.ConsumePartitions(particoes))...)
+	cons, err := cfg.NovoCliente(kgo.ConsumePartitions(particoes))
 	if err != nil {
 		return nil, fmt.Errorf("criar leitor: %w", err)
 	}

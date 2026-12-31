@@ -24,6 +24,7 @@ if grep -q '^GESTOR_PALAVRA_PASSE=mudar-isto$' .env; then
   echo "o .env tem GESTOR_PALAVRA_PASSE=mudar-isto, que o C0 recusa: muda-a antes de correr os testes" >&2
   exit 1
 fi
+bash scripts/segredos_kafka.sh      # palavras-passe do Kafka que ainda não estejam no .env (T38)
 export COMPOSE_FILE=compose.yaml:teste/integracao/compose.teste.yaml
 SAIDA=teste/integracao/saida
 mkdir -p "$SAIDA"

@@ -19,11 +19,12 @@ import (
 func main() {
 	servico.Executar("exemplo-eco", func(ctx context.Context, b *servico.Base) error {
 		kcfg := kafka.Config{
-			Brokers:   b.Cfg.KafkaBrokers,
-			Origem:    b.Cfg.Servico,
-			Instancia: b.Cfg.Instancia,
-			Log:       b.Log,
-			Relogio:   b.Relogio,
+			Brokers:    b.Cfg.KafkaBrokers,
+			Origem:     b.Cfg.Servico,
+			Utilizador: kafka.UtilizadorAdmin, // é só um exemplo: não tem utilizador nem ACL próprios
+			Instancia:  b.Cfg.Instancia,
+			Log:        b.Log,
+			Relogio:    b.Relogio,
 		}
 		prod, err := kafka.NovoProdutor(kcfg)
 		if err != nil {

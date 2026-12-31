@@ -3,7 +3,7 @@
 ## Primeira vez
 ```bash
 cp .env.example .env          # e mudar as palavras-passe (o .env nunca vai para o Git)
-make up                       # arranca os contentores
+make up                       # cria as palavras-passe do Kafka no .env e arranca os contentores
 make ps                       # kafka e mysql-* «healthy»; kafka-init «exited (0)»
 docker compose logs kafka-init
 make verificar
@@ -13,11 +13,11 @@ make verificar
 | Contentor | Porta no Mac | Função |
 |---|---|---|
 | kafka | 9094 | Kafka 4.3.1, um nó KRaft; tópicos com 2 partições |
-| kafka-init | — | cria os 16 tópicos da Tabela 28 e termina |
+| kafka-init | — | cria os 16 tópicos da Tabela 28, os utilizadores e as ACL, e termina |
 | mysql-operacional | 3306 | esquemas estado_virtual, topologia, alocacao, previsao, indicadores, leitura; utilizador c9 |
 | mysql-simulacao | 3307 | esquema simulacao; utilizador c7 |
 
-Dentro do Docker, os serviços usam `kafka:9092` e `mysql-operacional:3306`.
+Dentro do Docker, os serviços usam `kafka:9092` e `mysql-operacional:3306`. O Kafka pede utilizador e palavra-passe em qualquer das portas, e cada serviço só acede aos seus tópicos: ver [docs/seguranca_kafka.md](docs/seguranca_kafka.md).
 
 ## Comandos úteis
 ```bash
@@ -33,7 +33,7 @@ make help                                        # todos os atalhos do Makefile
 - `cmd/<serviço>/` — um `main.go` por serviço (C0 a C9, simulador, emulador do gateway)
 - `internal/mensagens/` — estruturas Go das mensagens de cada tópico (contrato comum)
 - `sql/` — esquemas MySQL (Anexo A.3); só correm quando o volume é criado
-- `scripts/` — criação de tópicos e atalhos do Kafka
+- `scripts/` — tópicos, utilizadores e ACL do Kafka, atalhos, demonstração e testes de integração
 - `web/` — HTML, CSS e JS do Gestor, servidos pelo C0
 - `Dockerfile` — imagem de qualquer serviço: `docker build --build-arg SERVICO=c1-aquisicao .`
 
@@ -66,4 +66,4 @@ bash scripts/demo.sh                            # prepara a demonstração (apag
 - `docker compose down` e `make down` não param os contentores do perfil `teste`. Para isso, é preciso `--profile teste`.
 - Os comandos aos painéis dependem de `SINALIZACAO_ATIVA` no `c4-alocacao`. O `scripts/demo.sh` liga-os com `scripts/compose.demo.yaml`.
 
-Os segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`) vêm do `.env`. Nunca vão para o `compose.yaml`. O C0 recusa arrancar com `GESTOR_PALAVRA_PASSE` vazia ou igual a `mudar-isto`, e o C1 com um `SEGREDO_PSEUDONIMIZACAO` de menos de 32 caracteres.
+Os segredos (`GESTOR_PALAVRA_PASSE`, `SEGREDO_PSEUDONIMIZACAO`, `C7_DB_PASSWORD`, `C9_DB_PASSWORD`, `KAFKA_SENHA_*`) vêm do `.env`. Nunca vão para o `compose.yaml`. O C0 recusa arrancar com `GESTOR_PALAVRA_PASSE` vazia ou igual a `mudar-isto`, e o C1 com um `SEGREDO_PSEUDONIMIZACAO` de menos de 32 caracteres.

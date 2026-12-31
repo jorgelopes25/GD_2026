@@ -79,7 +79,7 @@ Todos com 2 partições. Mensagens sempre dentro do envelope (secção 5).
 |---|---|---|---|---|
 | `eventos-validados` (retenção infinita) | C1 | C2, C6 | `espaco_id` | `evento_validado` |
 | `anomalias` | C1, C2 | C6 | `fonte_id` (ou `espaco_id` se não houver fonte) | `anomalia` |
-| `escalas` | C1 | C4, C5, C7 | `servico_id` | `escala` |
+| `escalas` | C1 | C4, C5, C6, C7 | `servico_id` | `escala` |
 | `configuracao` (compactado) | C3 | C0, C1, C2, C4, C5, C6, C7, C8 | `<TIPO>:<id>`, ex. `ESPACO:CAIS03` | `elemento_configuracao` |
 | `estado` | C2 | C0, C4, C5, C6, C7 | `espaco_id`, ou `PARQUE:<parque_id>` | `estado_espaco`, `estado_parque` |
 | `previsoes` | C5 | C0, C6 | `TIPO:<tipo_espaco>` | `previsao` |
@@ -88,7 +88,7 @@ Todos com 2 partições. Mensagens sempre dentro do envelope (secção 5).
 | `indicadores` | C6 | C0 | `<nome>|<ambito>` | `indicador` |
 | `comandos-gestor` | C0 | C3, C4, C6, C7 | `correlacao_id` | `comando_gestor` |
 | `respostas-gestor` | C3, C4, C6, C7 | C0 | `<origem>/<instancia>` do pedido | `resposta_gestor` |
-| `pedidos-bd` | C0–C6, C8 | C9 | chave de ordenação do pedido (ex. `espaco_id`) ou `pedido_id` | `pedido_bd` |
+| `pedidos-bd` | C0, C2–C6 | C9 | chave de ordenação do pedido (ex. `espaco_id`) ou `pedido_id` | `pedido_bd` |
 | `respostas-bd` | C9 | quem pediu | `<origem>/<instancia>` | `resposta_bd` |
 | `comandos-atuacao` (compactado) | C4 | C8 | `atuador_id` | `comando_atuacao` |
 | `confirmacoes-atuacao` | C8 | C4 | `atuador_id` | `confirmacao_atuacao` |
@@ -132,6 +132,7 @@ Nomes de tipos Go que as tarefas usam (todos em `internal/mensagens`): `Envelope
 | Variável | Omissão (Mac) | No Compose |
 |---|---|---|
 | `KAFKA_BROKERS` | `localhost:9094` | `kafka:9092` |
+| `KAFKA_UTILIZADOR`, `KAFKA_SENHA` | o nome do serviço, com `KAFKA_SENHA_<SERVICO>` do `.env` | um utilizador por serviço (ver `docs/seguranca_kafka.md`) |
 | `NIVEL_LOG` | `info` | `info` |
 | `PORTA_SAUDE` | `0` (porta aleatória, para vários serviços no Mac) | `8000` |
 | `INSTANCIA` | hostname | hostname do contentor |
