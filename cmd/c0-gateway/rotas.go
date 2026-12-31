@@ -98,11 +98,14 @@ func novoRouter(d *Dependencias) http.Handler {
 	mux.HandleFunc("POST /api/regras", d.exigir(d.comando("regras.gravar", http.StatusCreated, corpoEm("regra"))))
 	mux.HandleFunc("PUT /api/regras/{id}", d.exigir(d.comando("regras.gravar", http.StatusOK, idECorpo("id", "regra"))))
 	mux.HandleFunc("GET /api/anomalias", d.exigir(d.comando("indicadores.listar_anomalias", http.StatusOK, filtrosAnomalias)))
-	mux.HandleFunc("POST /api/exportacoes", d.exigir(d.comPrazoDeExportacao().comando("exportacao.criar", http.StatusCreated, corpoComo)))
+	mux.HandleFunc("POST /api/exportacoes", d.exigir(d.comPrazoLongo().comando("exportacao.criar", http.StatusCreated, corpoComo)))
 	mux.HandleFunc("GET /api/exportacoes/{id}/ficheiro", d.exigir(d.ficheiroExportacao))
 	mux.HandleFunc("GET /api/simulacoes", d.exigir(d.comando("simulacao.listar", http.StatusOK, semParametros)))
-	mux.HandleFunc("POST /api/simulacoes", d.exigir(d.comando("simulacao.criar", http.StatusCreated, corpoComo)))
-	mux.HandleFunc("POST /api/simulacoes/{id}/executar", d.exigir(d.comando("simulacao.executar", http.StatusOK, idEm("id"))))
+	mux.HandleFunc("POST /api/simulacoes", d.exigir(d.comando("simulacao.criar_cenario", http.StatusCreated, corpoComo)))
+	mux.HandleFunc("POST /api/simulacoes/referencias", d.exigir(d.comPrazoLongo().comando("simulacao.criar_referencia", http.StatusCreated, corpoComo)))
+	mux.HandleFunc("GET /api/simulacoes/comparacao", d.exigir(d.comando("simulacao.comparar", http.StatusOK, parDeCenarios)))
+	mux.HandleFunc("GET /api/simulacoes/{id}", d.exigir(d.comando("simulacao.obter", http.StatusOK, idEm("cenario_id"))))
+	mux.HandleFunc("POST /api/simulacoes/{id}/executar", d.exigir(d.comando("simulacao.executar", http.StatusAccepted, idEm("cenario_id"))))
 
 	if d.Metricas != nil && d.Difusor != nil {
 		d.Metricas.Valor("clientes_sse", func() int64 { return int64(d.Difusor.Subscritores()) })
@@ -230,6 +233,12 @@ func idECorpo(campoId, campoCorpo string) func(http.ResponseWriter, *http.Reques
 		b, ok := lerCorpo(w, r)
 		return map[string]any{campoId: r.PathValue("id"), campoCorpo: json.RawMessage(b)}, ok
 	}
+}
+
+// parDeCenarios lê ?a= e ?b= para simulacao.comparar. O C7 recusa os que faltarem.
+func parDeCenarios(_ http.ResponseWriter, r *http.Request) (any, bool) {
+	q := r.URL.Query()
+	return map[string]string{"cenario_a": q.Get("a"), "cenario_b": q.Get("b")}, true
 }
 
 // filtrosAnomalias lê os filtros da query string (fonte, motivo, desde, ate em RFC 3339, limite) para os

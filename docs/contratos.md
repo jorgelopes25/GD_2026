@@ -763,9 +763,21 @@ Erros de validação (`ErroValidacao`) trazem `Motivo` (`CAMPO_EM_FALTA` ou `VAL
 | `cenario_id` | string | sim |  |
 | `resultado_id` | string | sim |  |
 | `semente` | inteiro 64 bits | não | semente da simulação (reprodutibilidade, RNF11) |
-| `metricas` | mapa string → número | não |  |
-| `comparacao` | mapa string → número | não |  |
+| `metricas` | mapa string → número | não | ver a tabela abaixo |
+| `comparacao` | mapa string → número | não | diferença absoluta face à referência neutra (mesma fotografia e duração, multiplicador 1, sem cais fechados); nulo se não houver |
 | `concluido_em` | RFC 3339 (UTC) | sim |  |
+
+Métricas (T35). As percentagens vão de 0 a 100; as contas estão em `cmd/c7-simulacao/motor.go`.
+
+| Métrica | Significado |
+|---|---|
+| `servidos`, `nao_servidos` | chegadas que tiveram cais; as que esperaram 30 min sem ter |
+| `pct_no_preferido` | dos servidos com cais preferido, os que ficaram nele |
+| `espera_media_min`, `espera_max_min` | espera dos servidos, com os que não esperaram a contar zero |
+| `ocupacao_max_pct`, `ocupacao_media_pct` | cais ocupados sobre cais ativos, durante a janela do cenário |
+| `conflitos` | chegadas com o cais preferido ocupado por quem já devia ter saído (a regra do C4) |
+
+Comandos: `simulacao.criar_referencia{nome}`, `simulacao.criar_cenario{nome, referencia_id, semente, parametros, cenario_anterior?}`, `simulacao.executar{cenario_id}`, `simulacao.listar`, `simulacao.obter{cenario_id}`, `simulacao.comparar{cenario_a, cenario_b}`. Os campos estão em `api/openapi.yaml`.
 
 ```json
 {
@@ -773,10 +785,10 @@ Erros de validação (`ErroValidacao`) trazem `Motivo` (`CAMPO_EM_FALTA` ou `VAL
   "resultado_id": "RS-0001",
   "semente": 7,
   "metricas": {
-    "taxa_ocupacao_media": 0.58
+    "servidos": 58
   },
   "comparacao": {
-    "variacao_conflitos": -2
+    "servidos": -2
   },
   "concluido_em": "2026-12-17T10:30:00.123Z"
 }

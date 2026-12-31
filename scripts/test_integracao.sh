@@ -53,8 +53,7 @@ esperar_healthy() {
 inicio=$(date +%s)
 docker compose --profile teste down -v --remove-orphans
 
-# Os serviços de produção (o C7 ainda tem o perfil servicos: não existe e não é preciso) e o emulador do gateway,
-# que o C8 usa. O simulador só é construído aqui; o TestDemo arranca-o.
+# Os serviços de produção e o emulador do gateway, que o C8 usa. O simulador só é construído aqui; o TestDemo arranca-o.
 docker compose up -d --build
 docker compose up -d --build --no-deps emulador-gateway
 if ! esperar_healthy; then

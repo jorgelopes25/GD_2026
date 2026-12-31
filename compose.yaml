@@ -196,7 +196,6 @@ services:
 
   c7-simulacao:
     <<: *servico-go
-    profiles: [servicos]
     build: { context: ., args: { SERVICO: c7-simulacao } }
     depends_on:
       kafka-init: { condition: service_completed_successfully }

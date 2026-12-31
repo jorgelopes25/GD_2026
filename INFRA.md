@@ -51,7 +51,7 @@ O `compose.yaml` tem uma entrada por serviço Go, todas com o mesmo Dockerfile (
 | c6-gestao-indicadores | — | — | indicadores, anomalias, alertas |
 | c8-atuacao | — | — | envia os comandos aos painéis (precisa do `emulador-gateway`) |
 | c9-acesso-dados | — | — | único com acesso ao `mysql-operacional`; 2 réplicas |
-| c7-simulacao | `servicos` | — | **ainda não existe** (T35) |
+| c7-simulacao | — | — | simulações «e se», isoladas; único com acesso ao `mysql-simulacao` |
 | simulador | `teste` | 8090 | mundo físico simulado e escala horária |
 | emulador-gateway | `teste` | 8095 | painéis de sinalização emulados |
 
@@ -63,7 +63,6 @@ docker compose --profile teste down             # para tudo e mantém os dados
 bash scripts/demo.sh                            # prepara a demonstração (apaga os dados)
 ```
 
-- **Não usar `--profile servicos` até a T35 estar feita**: a construção do `c7-simulacao` falha, porque não há código.
 - `docker compose down` e `make down` não param os contentores do perfil `teste`. Para isso, é preciso `--profile teste`.
 - Os comandos aos painéis dependem de `SINALIZACAO_ATIVA` no `c4-alocacao`. O `scripts/demo.sh` liga-os com `scripts/compose.demo.yaml`.
 

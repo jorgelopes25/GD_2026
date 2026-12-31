@@ -14,9 +14,9 @@ import (
 	"github.com/grupo4/pentagono-twinpark/internal/mensagens"
 )
 
-// comPrazoDeExportacao devolve uma cópia das dependências com o prazo longo: criar um ficheiro demora mais do que
-// um comando normal.
-func (d *Dependencias) comPrazoDeExportacao() *Dependencias {
+// comPrazoLongo devolve uma cópia das dependências com o prazo de TIMEOUT_EXPORTACAO: criar um ficheiro (T34) ou
+// fotografar o terminal a partir dos tópicos (T35) demora mais do que um comando normal.
+func (d *Dependencias) comPrazoLongo() *Dependencias {
 	c := *d
 	if d.TimeoutExportacao > 0 {
 		c.TimeoutComando = d.TimeoutExportacao

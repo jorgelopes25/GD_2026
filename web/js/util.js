@@ -125,6 +125,7 @@ export const NOMES = {
   INFO: "Informação", AVISO: "Aviso", CRITICO: "Crítico",
   RECONHECIDO: "Reconhecido", RESOLVIDO: "Resolvido",
   CAIS: "Cais", LUGAR: "Lugar", ACESSO: "Acesso",
+  CRIADO: "Criado", EM_EXECUCAO: "Em execução", CONCLUIDO: "Concluído", FALHADO: "Falhou",
   SENSOR_VAGA: "Sensor de vaga", CANCELA: "Cancela", GPS: "GPS",
 };
 

@@ -19,6 +19,35 @@ components:
       name: tp_sessao
       description: Sessão do Gestor, criada por POST /api/sessao. Expira após 15 min sem pedidos.
   schemas:
+    ParametrosSimulacao:
+      type: object
+      additionalProperties: false
+      properties:
+        duracao: {type: string, description: 'entre 1m e 24h', default: 4h}
+        multiplicador_chegadas: {type: number, exclusiveMinimum: true, minimum: 0, maximum: 10, default: 1}
+        espacos_fechados: {type: array, items: {type: string}, description: cais da referência}
+        atraso_partida_medio: {type: string, description: 'até 2h; 5m se só vier a probabilidade'}
+        atraso_partida_prob: {type: number, minimum: 0, maximum: 1, default: 0}
+    CenarioSimulacao:
+      type: object
+      properties:
+        cenario_id: {type: string}
+        nome: {type: string}
+        versao: {type: integer}
+        referencia_id: {type: string}
+        semente: {type: integer, format: int64}
+        parametros: {$ref: '#/components/schemas/ParametrosSimulacao'}
+        estado: {type: string, enum: [CRIADO, EM_EXECUCAO, CONCLUIDO, FALHADO]}
+        criado_por: {type: string}
+        criado_em: {type: string, format: date-time}
+        resultado:
+          type: object
+          nullable: true
+          properties:
+            resultado_id: {type: integer}
+            metricas: {type: object, additionalProperties: {type: number}}
+            comparacao: {type: object, nullable: true, additionalProperties: {type: number}, description: diferença face à referência neutra}
+            concluido_em: {type: string, format: date-time}
     AnomaliaRegistada:
       type: object
       properties:
@@ -334,24 +363,119 @@ paths:
   /api/simulacoes:
     get:
       operationId: get_api_simulacoes
-      summary: Simulações (simulacao.listar, T35)
+      summary: Cenários, com o último resultado, e referências (simulacao.listar)
       responses:
-        '200': {description: Simulações}
+        '200':
+          description: Os 100 mais recentes de cada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cenarios: {type: array, items: {$ref: '#/components/schemas/CenarioSimulacao'}}
+                  referencias:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        referencia_id: {type: string}
+                        nome: {type: string}
+                        criada_em: {type: string, format: date-time}
         '504': {$ref: '#/components/responses/Erro'}
     post:
       operationId: post_api_simulacoes
-      summary: Cria uma simulação (simulacao.criar, T35)
-      requestBody: {required: true, content: {application/json: {schema: {type: object}}}}
+      summary: Cria um cenário, ou uma versão nova de um cenário (simulacao.criar_cenario)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome, referencia_id, semente]
+              properties:
+                nome: {type: string, maxLength: 100}
+                referencia_id: {type: string}
+                semente: {type: integer, format: int64}
+                cenario_anterior: {type: string, description: 'cenário de que este é a versão seguinte'}
+                parametros: {$ref: '#/components/schemas/ParametrosSimulacao'}
       responses:
-        '201': {description: Criada}
+        '201': {description: Criado, content: {application/json: {schema: {$ref: '#/components/schemas/CenarioSimulacao'}}}}
+        '400': {$ref: '#/components/responses/Erro'}
+        '404': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/simulacoes/referencias:
+    post:
+      operationId: post_api_simulacoes_referencias
+      summary: Fotografa o terminal, para servir de ponto de partida (simulacao.criar_referencia)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [nome], properties: {nome: {type: string, maxLength: 100}}}}}
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  referencia_id: {type: string}
+                  nome: {type: string}
+                  criada_em: {type: string, format: date-time}
+                  cais: {type: integer}
+                  cais_ocupados: {type: integer}
+                  escalas: {type: integer}
+        '400': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/simulacoes/comparacao:
+    get:
+      operationId: get_api_simulacoes_comparacao
+      summary: Diferença de cada métrica do cenário B em relação ao A (simulacao.comparar)
+      parameters:
+        - {name: a, in: query, required: true, schema: {type: string}}
+        - {name: b, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Comparação
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cenario_a: {type: string}
+                  cenario_b: {type: string}
+                  mesma_referencia: {type: boolean}
+                  metricas:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      properties:
+                        a: {type: number}
+                        b: {type: number}
+                        absoluta: {type: number}
+                        percentual: {type: number, nullable: true, description: nulo se a for zero}
+        '400': {$ref: '#/components/responses/Erro'}
+        '404': {$ref: '#/components/responses/Erro'}
+        '409': {$ref: '#/components/responses/Erro'}
+        '504': {$ref: '#/components/responses/Erro'}
+  /api/simulacoes/{id}:
+    get:
+      operationId: get_api_simulacoes__id
+      summary: Um cenário, com o último resultado (simulacao.obter)
+      parameters: [{$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {description: Cenário, content: {application/json: {schema: {$ref: '#/components/schemas/CenarioSimulacao'}}}}
+        '404': {$ref: '#/components/responses/Erro'}
         '504': {$ref: '#/components/responses/Erro'}
   /api/simulacoes/{id}/executar:
     post:
       operationId: post_api_simulacoes__executar
-      summary: Executa uma simulação (simulacao.executar, T35)
+      summary: Executa um cenário em segundo plano (simulacao.executar)
+      description: 'O resultado chega pelo stream (`SIMULACAO`) e por GET /api/simulacoes.'
       parameters: [{$ref: '#/components/parameters/Id'}]
       responses:
-        '200': {description: Executada}
+        '202': {description: Em execução}
+        '404': {$ref: '#/components/responses/Erro'}
+        '409': {$ref: '#/components/responses/Erro'}
         '504': {$ref: '#/components/responses/Erro'}
   /api/condutor/{servico_id}:
     get:

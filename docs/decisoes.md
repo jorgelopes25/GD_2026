@@ -193,6 +193,29 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 
 ---
 
+## D13 — Regras do motor de simulação e versões dos cenários (T35)
+**Estado:** PROPOSTA
+**Contexto:** A especificação da T35 deixa em aberto alguns pontos que mudam os números da simulação ou a forma de a usar.
+**Regras do motor:**
+- Quem ocupa um cais no momento da fotografia sai à hora prevista na escala, se houver um serviço em curso com esse cais como preferido. Sem escala que o explique, sai ao fim de 10 minutos. O C7 não lê o tópico `alocacoes`, por isso não sabe quem foi realocado.
+- Um serviço cuja hora de chegada já passou no momento da fotografia não volta a chegar, mesmo que esteja só atrasado.
+- `conflitos` conta as chegadas que encontram o cais preferido ocupado por quem já devia ter saído, com a regra do C4 (`alocacao.DetetarConflitos`). O motor atribui cais à chegada, não antes, por isso o número não é comparável com os conflitos reais do C4.
+- Há uma só fila. Quando chega uma viatura, quem já esperava tenta primeiro.
+- Com multiplicador abaixo de 1, cada chegada da escala fica com essa probabilidade.
+- Os sorteios fazem-se antes de a simulação começar. Dois cenários que só diferem nos cais fechados têm as mesmas chegadas e os mesmos atrasos.
+**Outros desvios:**
+- Um cenário não se altera. Mudar os parâmetros cria uma linha nova em `simulacao.cenario`, com o identificador da primeira e o sufixo `-v2`, `-v3`… Assim a versão anterior mantém os seus resultados e o esquema não muda.
+- `resultado.resultados` guarda só as métricas. A comparação calcula-se na altura de mostrar, porque depende de o cenário neutro já ter sido executado, e gravá-la quebrava a igualdade byte a byte (RNF11).
+- A referência neutra tem de ter a mesma fotografia e a mesma duração.
+- A fotografia não guarda identificadores de viatura, nem o pseudónimo: o prazo de conservação da D12 não chega à base de simulação.
+- `simulacao.listar` devolve também as referências e o último resultado de cada cenário. Sem isso, a página perdia os resultados ao recarregar.
+- `POST /api/simulacoes/{id}/executar` responde 202, porque a simulação corre em segundo plano. Uma paragem do C7 a meio deixa o cenário `FALHADO`, e pode voltar a executar-se.
+**Limites conhecidos:** a igualdade byte a byte vale para a mesma versão do motor. Se as regras mudarem, os resultados antigos não se repetem.
+**RNF afetados:** RNF10, RNF11, RNF05.
+**Decidido por / em:** _(preencher pela equipa)_
+
+---
+
 ## Pressupostos assumidos até à decisão
 
 Até a equipa decidir estas entradas, todas as tarefas seguem a arquitetura que já está no repositório (secção 3 de `docs/tarefas/00-CONTEXTO-AGENTE.md`):

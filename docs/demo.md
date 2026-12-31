@@ -148,7 +148,7 @@ No fim da apresentação, este comando para tudo e mantém os dados:
 docker compose --profile teste down
 ```
 
-A aba **Simulação** existe, mas o serviço ainda não (T35). Não a abras durante a demonstração.
+A aba **Simulação** já funciona (T35), mas não faz parte do guião nem foi ensaiada com ele. Se a mostrares, fá-lo no fim: tira uma fotografia, cria um cenário sem alterações e outro com um cais fechado, executa os dois e compara.
 
 ## 4. Se algo correr mal
 

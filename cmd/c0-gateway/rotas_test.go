@@ -202,6 +202,34 @@ func TestAcoesDeAlocacaoEAlertasEnviamOsComandos(t *testing.T) {
 	}
 }
 
+func TestRotasDeSimulacaoEnviamOsComandos(t *testing.T) {
+	f := &comandosFalsos{resposta: gestor.Ok(map[string]any{})}
+	h := novoRouter(depsTeste(f, nil))
+	for _, c := range []struct {
+		metodo, caminho, corpo, comando string
+		estado                          int
+		params                          map[string]any
+	}{
+		{"GET", "/api/simulacoes", "", "simulacao.listar", 200, nil},
+		{"POST", "/api/simulacoes", `{"nome":"X"}`, "simulacao.criar_cenario", 201, map[string]any{"nome": "X"}},
+		{"POST", "/api/simulacoes/referencias", `{"nome":"R"}`, "simulacao.criar_referencia", 201, map[string]any{"nome": "R"}},
+		{"GET", "/api/simulacoes/comparacao?a=C1&b=C2", "", "simulacao.comparar", 200, map[string]any{"cenario_a": "C1", "cenario_b": "C2"}},
+		{"GET", "/api/simulacoes/C1", "", "simulacao.obter", 200, map[string]any{"cenario_id": "C1"}},
+		{"POST", "/api/simulacoes/C1/executar", "", "simulacao.executar", 202, map[string]any{"cenario_id": "C1"}},
+	} {
+		w := pedir(t, h, c.metodo, c.caminho, c.corpo)
+		u := f.ultima(t)
+		if w.Code != c.estado || u.comando != c.comando {
+			t.Errorf("%s %s: %d %s, esperado %d %s", c.metodo, c.caminho, w.Code, u.comando, c.estado, c.comando)
+		}
+		for k, v := range c.params {
+			if u.params[k] != v {
+				t.Errorf("%s: %s = %v, esperado %v", c.comando, k, u.params[k], v)
+			}
+		}
+	}
+}
+
 func TestCodigosDoServicoViramEstadosHTTP(t *testing.T) {
 	casos := map[mensagens.CodigoResposta]int{
 		mensagens.CodigoInvalido:      http.StatusBadRequest,
