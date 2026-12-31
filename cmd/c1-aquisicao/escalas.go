@@ -155,7 +155,7 @@ func (c *ConsultorEscalas) processarServicos(ctx context.Context, servicos []map
 		// Desserializar em Escala (lenient: conversão de tipos).
 		if err := c.lerEscala(svcRaw, escala); err != nil {
 			// Serviço inválido → anomalia.
-			c.publicarAnomaliaValorInvalido(ctx, fmt.Sprintf("servico_id=%v", svcRaw["servico_id"]), err)
+			c.publicarAnomaliaValorInvalido(ctx, svcRaw, err)
 			continue
 		}
 
@@ -163,7 +163,7 @@ func (c *ConsultorEscalas) processarServicos(ctx context.Context, servicos []map
 
 		// Validar.
 		if err := escala.Validar(); err != nil {
-			c.publicarAnomaliaValorInvalido(ctx, escala.ServicoID, err)
+			c.publicarAnomaliaValorInvalido(ctx, svcRaw, err)
 			continue
 		}
 
@@ -235,8 +235,13 @@ func (c *ConsultorEscalas) publicarEscala(ctx context.Context, e *mensagens.Esca
 	return err
 }
 
-// publicarAnomaliaValorInvalido publica uma anomalia de serviço inválido.
-func (c *ConsultorEscalas) publicarAnomaliaValorInvalido(ctx context.Context, servicoID string, err error) {
+// publicarAnomaliaValorInvalido publica uma anomalia de serviço inválido. O payload é o serviço tal como veio do
+// Sistema de Escalas, sem a viatura (D12).
+func (c *ConsultorEscalas) publicarAnomaliaValorInvalido(ctx context.Context, servico map[string]interface{}, err error) {
+	payload, errJSON := json.Marshal(servico)
+	if errJSON != nil {
+		payload = []byte("{}")
+	}
 	agora := c.rel.Agora()
 	fonte := "ESCALAS"
 	anom := &mensagens.Anomalia{
@@ -245,7 +250,7 @@ func (c *ConsultorEscalas) publicarAnomaliaValorInvalido(ctx context.Context, se
 		Detalhe:         fmt.Sprintf("Serviço inválido: %v", err),
 		Origem:          origemC1,
 		FonteID:         &fonte,
-		PayloadOriginal: []byte(servicoID),
+		PayloadOriginal: privacidade.LimparPayload(payload),
 		DetetadoEm:      agora,
 	}
 	if _, err := c.produtor.Publicar(ctx, mensagens.TopicoAnomalias, fonte, mensagens.TipoAnomalia, anom); err != nil {

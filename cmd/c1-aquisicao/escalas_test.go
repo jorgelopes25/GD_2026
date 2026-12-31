@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -311,6 +312,7 @@ func TestEscalasInvalidaPublicaAnomalia(t *testing.T) {
 	servicos := []map[string]interface{}{
 		{
 			"servico_id": "SVC001",
+			"viatura_id": "V-SVC001",
 			// tipo_viatura em falta → inválido
 			"comprimento_m":    15.0,
 			"chegada_prevista": time.Unix(1, 0).Format(time.RFC3339),
@@ -333,6 +335,18 @@ func TestEscalasInvalidaPublicaAnomalia(t *testing.T) {
 	}
 	if anomalias[0].anom.Motivo != mensagens.MotivoValorInvalido {
 		t.Fatalf("anomalia deveria ser VALOR_INVALIDO, obtive %v", anomalias[0].anom.Motivo)
+	}
+
+	// O contrato recusa um payload que não seja JSON, e a viatura não sai do C1 em claro.
+	anom := anomalias[0].anom
+	if err := anom.Validar(); err != nil {
+		t.Errorf("a anomalia não cumpre o contrato: %v", err)
+	}
+	if _, err := json.Marshal(anom); err != nil {
+		t.Errorf("a anomalia não serializa, logo não se publica: %v", err)
+	}
+	if p := string(anom.PayloadOriginal); !strings.Contains(p, `"servico_id":"SVC001"`) || strings.Contains(p, "V-SVC001") {
+		t.Errorf("payload original = %s", p)
 	}
 
 	escalas := prod.listaEscalas()

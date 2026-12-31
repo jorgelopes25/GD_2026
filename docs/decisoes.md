@@ -1,6 +1,6 @@
 # Decisões de arquitetura — Pentágono TwinPark
 
-Este ficheiro regista as divergências entre o relatório M2 (`M2_GD_CRAFT`, PDF) e o repositório, com opções, recomendação e consequências. **As decisões são da equipa.** Cada entrada foi preparada por um agente (tarefa T01) para uma reunião curta; nenhuma está aceite.
+Este ficheiro regista as divergências entre o relatório M2 (`M2_GD_CRAFT`, PDF) e o repositório, com opções, recomendação e consequências. **As decisões são da equipa.** Cada entrada foi preparada por um agente (tarefa T01) para uma reunião curta. Aceites até agora: D9, D11 e D12 (desvios das especificações da T36, T39 e T34).
 
 ## Formato e estados
 
@@ -122,7 +122,7 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 ---
 
 ## D9 — Testes de integração (T36): desvios da especificação
-**Estado:** PROPOSTA
+**Estado:** ACEITE
 **Contexto:** A especificação da T36 foi escrita antes de os serviços saírem do perfil `servicos` e antes de existir o C7. Alguns pontos não se aplicam tal como estão escritos.
 **Desvios:**
 - O script não usa `--profile servicos`: os serviços de produção já não têm perfil, e o C7 (que ainda o tem) não existe, por isso a construção falharia. Levanta `docker compose up -d` mais o `emulador-gateway` (o C8 precisa dele). O simulador é construído pelo script e arrancado pelo `TestDemo`.
@@ -136,7 +136,7 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 - No macOS, o script corre o `go test` com `caffeinate -i`. Se o Mac adormecer, a VM do Docker para e os prazos dos testes deixam de valer.
 - Na CI, o `pull_request` passa a reagir também a `labeled`. Sem isso, pôr a etiqueta `integracao` num PR não corria o job.
 **RNF afetados:** RNF02, RNF03, RNF06 (verificação).
-**Decidido por / em:** _(preencher pela equipa)_
+**Decidido por / em:** Equipa, 2026-12-31
 
 ---
 
@@ -158,7 +158,7 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 ---
 
 ## D11 — Preparação da demonstração (T39): desvios da especificação
-**Estado:** PROPOSTA
+**Estado:** ACEITE
 **Contexto:** A especificação da T39 foi escrita antes de os serviços saírem do perfil `servicos` e parte do princípio de que o C7 existe.
 **Desvios:**
 - `scripts/demo.sh` não usa `--profile servicos` nem `make reset`: a construção do C7, que não tem código, falharia, e o `make reset` não apaga os contentores do perfil `teste`. Usa `docker compose --profile teste down -v`, levanta os serviços sem perfil e o `emulador-gateway`.
@@ -166,12 +166,12 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 - `scripts/compose.demo.yaml` liga `SINALIZACAO_ATIVA` no C4. Assim os painéis funcionam na demonstração, qualquer que seja o valor no `compose.yaml`. Pressupõe a opção A da D2.
 - Sem `.env`, cria-o com uma `GESTOR_PALAVRA_PASSE` aleatória, como o script da T36.
 **RNF afetados:** RNF07; RNF12 (sinalização, ver D2).
-**Decidido por / em:** _(preencher pela equipa)_
+**Decidido por / em:** Equipa, 2026-12-31
 
 ---
 
 ## D12 — Pseudonimização na origem, exportação e conservação (T34)
-**Estado:** PROPOSTA
+**Estado:** ACEITE
 **Contexto:** `eventos-validados` tem retenção infinita, porque é a origem do estado (event sourcing). Apagar dados pessoais depois de publicados não é possível sem quebrar esse princípio.
 **Decisão proposta:** o C1 troca o `viatura_id` por um pseudónimo (HMAC-SHA256 com segredo, `P-` e 16 hexadecimais) antes de publicar eventos e escalas. O C1 não arranca com um segredo de menos de 32 caracteres e avisa no log se for o de exemplo.
 **Desvios da especificação da T34:**
@@ -189,7 +189,7 @@ Enquanto uma decisão estiver `PROPOSTA`, vale o que está na secção "Pressupo
 - Os pseudónimos ficam em `eventos-validados` sem prazo. Uma reconstrução do C2 volta a gravá-los na base de dados, até à passagem seguinte da conservação.
 - Dados anteriores à T34 continuam em claro nos volumes existentes. É preciso `make reset`. A exportação deixa em branco qualquer valor sem a forma de um pseudónimo.
 **RNF afetados:** RNF05, RNF04 (auditoria), RNF08.
-**Decidido por / em:** _(preencher pela equipa)_
+**Decidido por / em:** Equipa, 2026-12-31
 
 ---
 
