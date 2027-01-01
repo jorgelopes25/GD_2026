@@ -3,18 +3,18 @@
 Texto e tabelas prontos a colar no próximo relatório, para o que lá está escrito corresponder ao que foi implementado.
 
 - **Base:** `M2_GD_CRAFT.docx.pdf`, versão de 17 de dezembro de 2026. As páginas indicadas são as impressas no rodapé.
-- **Antes de colar:** várias alterações dependem de decisões que ainda estão `PROPOSTA` em `docs/decisoes.md`. Cada secção indica a sua. O texto segue sempre a opção recomendada, que é a que está implementada. Se a equipa decidir outra coisa, a secção tem de ser revista.
+- **Antes de colar:** o texto segue as decisões de `docs/decisoes.md`, aceites pela equipa a 1 de janeiro de 2027.
 
 | # | Alteração | Onde, no M2 | Depende de |
 |---|---|---|---|
-| 1 | RNF12 reformulado | Tabela 11, 4.6, 6.3, 7.4.8, 7.8 | D2 |
+| 1 | RNF12 mantido, com sinalização simulada | 4.6, 6.3, 7.4.8, 7.8 | D2 |
 | 2 | Componentes | 7.6, Tabela 27 | D1, D4, D5, D6 |
 | 3 | Tópicos | 7.6, Tabela 28 | D3 |
 | 4 | Radar tecnológico | Tabela 29 | D5, D7 |
 | 5 | Rastreabilidade com testes | Tabela 30 | D1, D2, D10, D14 |
 | 6 | Estrutura das mensagens | 4.3 | D3 |
 | 7 | Deteção de fonte indisponível | 4.5 | — |
-| 8 | Diagramas | Figuras das páginas 39 e 44, 7.8 | D1 a D6 |
+| 8 | Diagramas | Figuras das páginas 39 e 44, 7.8 | D1 a D6, D14 |
 | 9 | Legendas e numeração | todo o documento | — |
 | 10 | Resultados | 7.9 e capítulo 8 | D10 |
 
@@ -22,51 +22,41 @@ Texto e tabelas prontos a colar no próximo relatório, para o que lá está esc
 
 ## 1. RNF12 — Ausência de atuação física
 
-**Justificação:** decisão D2; tarefas T28, T29 e T38. O sistema passou a enviar estados a painéis de sinalização, o que a redação atual proíbe.
+**Justificação:** decisão D2; tarefas T28, T29 e T38. O RNF12 mantém a redação do M1 e do M2. O protótipo envia pedidos de sinalização a um emulador e simula a ação no mundo físico: nenhum equipamento físico recebe comandos. O relatório tem de explicar esta simulação, que o M2 não previa.
 
 ### 1.1. Tabela 11 (página 24), linha RNF12
 
-**Atual:** «O sistema não envia comandos a cancelas, barreiras ou outros equipamentos.»
-
-**Novo:**
-
-| ID | Requisito | Descrição resumida |
-|---|---|---|
-| RNF12 | Ausência de atuação física | O sistema não envia comandos a cancelas, barreiras ou sensores. Só pode enviar estados a atuadores de sinalização registados na topologia. |
+Sem alteração: «O sistema não envia comandos a cancelas, barreiras ou outros equipamentos.»
 
 ### 1.2. Secção 4.6 (página 13), os dois últimos parágrafos
 
-**Atual:** a atuação não contempla «o envio de comandos físicos para cancelas, barreiras ou outros equipamentos».
+**Atual:** «A atuação mantém-se limitada ao domínio digital, não contemplando o envio de comandos físicos para cancelas, barreiras ou outros equipamentos responsáveis pela autorização de movimentos das viaturas. Esta delimitação respeita o RNF12 — Ausência de Atuação Física.»
 
-**Novo:**
+**Novo:** manter o primeiro parágrafo e substituir o segundo por:
 
-> A atuação mantém-se limitada à informação. O sistema não envia comandos a cancelas, barreiras ou sensores, nem autoriza ou impede o movimento de viaturas. A única saída para equipamento são os painéis de sinalização dos cais, que mostram um de quatro estados: livre, atribuído, ocupado ou alerta. No protótipo, estes painéis são emulados.
+> Para mostrar o ciclo completo do gémeo digital, o protótipo simula a sinalização dos cais. O componente de atuação (C8) envia o pedido a um emulador, que faz de gateway dos painéis, mostra o estado pedido (livre, atribuído, ocupado ou alerta) e devolve uma confirmação. A ação no mundo físico é simulada: nenhum equipamento físico recebe comandos do sistema.
 >
-> Esta delimitação respeita o RNF12 — Ausência de Atuação Física, e é garantida em três pontos independentes: a base de dados só aceita atuadores do tipo sinalização; o componente de atuação (C8) recusa qualquer comando dirigido a outro tipo de equipamento; e o intermediário de eventos só permite que o C4 publique comandos de atuação e que o C8 os leia.
+> Esta delimitação respeita o RNF12 — Ausência de Atuação Física. Três mecanismos independentes impedem que o pedido siga para outro tipo de equipamento: a base de dados só aceita atuadores do tipo sinalização; o C8 recusa qualquer outro destino; e o intermediário de eventos só permite que o C4 publique pedidos de atuação e que o C8 os leia.
 
 ### 1.3. Secção 6.3 (página 19), parágrafo a seguir à Tabela 9
 
 **Atual:** «A categoria de atuadores corresponde exclusivamente à atuação digital, não implicando a existência de mecanismos de controlo físico da infraestrutura.»
 
-**Novo:**
+**Novo:** manter a frase e acrescentar:
 
-> A categoria de atuadores corresponde à comunicação com o condutor e aos painéis de sinalização dos cais. Ambos apresentam informação. Não existem mecanismos de controlo físico da infraestrutura.
+> Inclui a comunicação com o condutor e a sinalização simulada dos cais.
 
-Na Tabela 9, linha «Atuadores»: `Interface de Comunicação com o Condutor; painéis de sinalização (C8).`
+Na Tabela 9, linha «Atuadores»: `Interface de Comunicação com o Condutor; sinalização simulada dos cais (C8).`
 
 ### 1.4. Secção 7.4.8 (página 33)
 
-**Atual, primeira frase:** «O sistema não envia comandos a cancelas, barreiras ou outros equipamentos.»
-
-**Novo, primeira frase:**
-
-> O sistema não envia comandos a cancelas, barreiras ou sensores. Só pode enviar estados a atuadores de sinalização registados na topologia.
+A primeira frase não muda.
 
 **Novo, a acrescentar depois do último parágrafo:**
 
-> A sinalização acrescentada na implementação não altera esta avaliação. O fluxo dos equipamentos para o gémeo continua sem retorno: o componente de aquisição só recebe. Os estados dos painéis seguem por um caminho separado, com tópicos e componente próprios (C4 → C8).
+> A sinalização simulada na implementação não altera esta avaliação. O componente de aquisição só recebe dados dos equipamentos. Os pedidos de sinalização seguem por um caminho separado, com tópicos e componente próprios (C4 → C8), e terminam num emulador.
 
-As notas da Tabela 23 resultam do julgamento da equipa. Os critérios «Os dados dos equipamentos só entram, nunca saem» e «A arquitetura não prevê nenhum caminho do virtual para os equipamentos» foram pontuados sem painéis de sinalização: a equipa deve confirmar que mantém as notas.
+As notas da Tabela 23 resultam do julgamento da equipa. Os critérios «Os dados dos equipamentos só entram, nunca saem» e «A arquitetura não prevê nenhum caminho do virtual para os equipamentos» foram pontuados antes de existir a sinalização simulada: a equipa deve confirmar que mantém as notas.
 
 ---
 
@@ -86,7 +76,7 @@ As notas da Tabela 23 resultam do julgamento da equipa. Os critérios «Os dados
 
 Substituir o parágrafo «A consolidação acrescenta quatro elementos…» por:
 
-> A implementação acrescentou dois componentes que não têm objetos na arquitetura lógica. O C8 Atuação concentra a única saída para equipamento, os painéis de sinalização, e recusa qualquer outro destino (RNF12). O C9 Acesso a Dados é o único com credenciais da base operacional: os outros componentes pedem-lhe leituras e escritas por eventos, a partir de uma lista fechada de operações (RNF04, RNF06).
+> A implementação acrescentou dois componentes que não têm objetos na arquitetura lógica. O C8 Atuação envia os pedidos de sinalização a um emulador, que simula a ação no mundo físico, e recusa qualquer outro destino (RNF12). O C9 Acesso a Dados é o único com credenciais da base operacional: os outros componentes pedem-lhe leituras e escritas por eventos, a partir de uma lista fechada de operações (RNF04, RNF06).
 >
 > Foram ainda acrescentados elementos que os padrões e os requisitos exigem: a autenticação e as sessões no C0; o adaptador de escalas horárias e o pseudonimizador de viaturas no C1; o vigilante de sincronização no C2; a avaliação de regras de alerta e a conservação de dados no C6; e um temporizador interno no C4, no C5 e no C6, que concretiza o ator Temporizador.
 
@@ -106,7 +96,7 @@ Substituir o parágrafo «A consolidação acrescenta quatro elementos…» por:
 | C5 Previsão | P5 | O1.3.c Motor de Previsão de Lotação; O1.3.d Registo de Previsões de Lotação | Temporizador interno | Consumidor de estado e escalas |
 | C6 Gestão de Indicadores | P6 | O3.1.2.c Motor de Cálculo e Comparação de Indicadores; O3.1.2.d Repositório de Indicadores de Utilização; O3.2.1.c Gestor de Regras de Alerta; O3.2.1.d Regras de Alerta e Versões; O3.2.3.d Registo de Alertas Emitidos; O3.3.2.c Extrator e Anonimizador de Dados; O3.3.3.c Gestor de Exportações; O3.3.3.d Ficheiros de Exportação; O3.3.4.d Registo de Auditoria de Exportações | Avaliação de regras de alerta; registo de anomalias; conservação de dados; temporizador interno | Três módulos num só serviço |
 | C7 Simulação | P7 | O4.1.1.c Gestor de Cenários de Simulação; O4.1.1.d Cenários de Simulação e Versões; O4.1.2.c Construtor do Cenário de Referência; O4.1.2.d Cenários de Referência; O4.2.1.c Motor de Simulação; O4.2.1.d Resultados e Comparações de Simulação; O4.2.2.c Comparador de Resultados de Simulação | — | Isolado: lê uma cópia dos eventos e escreve no seu armazenamento |
-| C8 Atuação | — | Sem objeto 4SRS | Envio de estados aos painéis de sinalização, com guarda do RNF12 | Consumidor de comandos com confirmação |
+| C8 Atuação | — | Sem objeto 4SRS | Envio de pedidos de sinalização ao emulador, com guarda do RNF12 | Consumidor de comandos com confirmação |
 | C9 Acesso a Dados | — | Sem objeto 4SRS (persiste os objetos `.d` de C2 a C6) | Lista fechada de operações; registo de pedidos já processados | Pedido e resposta sobre eventos |
 
 Nota para a tabela, em texto:
@@ -196,7 +186,7 @@ Não há registo de alternativas ao bcrypt avaliadas pela equipa. Por isso, a c�
 | RNF09 — Manutenibilidade | Componentes por pacote 4SRS; configuração como eventos | Um contentor por componente; tópico `configuracao` | `TestInventarioAlteradoEmTempoRealMudaOResultado`, `TestRegraNovaVersaoUsadaNoCicloSeguinte`: a configuração muda sem reiniciar serviços |
 | RNF10 — Isolamento das simulações | Serviço isolado; permissões no intermediário | C7 com MySQL próprio, sem permissão de escrita em tópicos de operação | `TestSimulacaoIsoladaEReproduzivel`, `TestSemAcessoOperacional`, `TestAclPublicacoesProibidas` |
 | RNF11 — Reprodutibilidade das simulações | Semente única; cenários imutáveis | C7 guarda semente, parâmetros e versão | `TestSimulacaoIsoladaEReproduzivel`, `TestMesmaSementeMesmoResultado` |
-| RNF12 — Ausência de atuação física | Fluxo de aquisição sem retorno; saída única e controlada | C1 só recebe; C8 só envia a painéis de sinalização | `TestSemCanaisDeSaida` (C1), `TestGuardaRNF12` (C8), `TestAclEmVigor` (só o C4 publica comandos, só o C8 os lê) |
+| RNF12 — Ausência de atuação física | Fluxo de aquisição sem retorno; atuação física simulada | C1 só recebe; C8 só envia pedidos de sinalização a um emulador | `TestSemCanaisDeSaida` (C1), `TestGuardaRNF12` (C8), `TestAclEmVigor` (só o C4 publica comandos, só o C8 os lê) |
 
 ---
 
@@ -303,9 +293,9 @@ Na Tabela 5, o campo `estado` passa a: «Estado comunicado (OCUPADO ou LIVRE). S
 | Acrescentar | C7 ↔ Intermediário | lê `configuracao`, `estado`, `escalas` e `comandos-gestor`; publica `simulacao-resultados` e `respostas-gestor` |
 | Acrescentar | C8 ↔ Intermediário | lê `configuracao` e `comandos-atuacao`; publica `confirmacoes-atuacao` |
 | Acrescentar | C9 ↔ Intermediário | lê `pedidos-bd`; publica `respostas-bd` |
-| Acrescentar | C8 → Emulador de sinalização | HTTP, só estados de painéis |
+| Acrescentar | C8 → Emulador de sinalização | HTTP, só pedidos de sinalização simulada |
 
-**Legenda:** retirar «REST/HTTPS a partir do gateway» e «C7 lê cópias de C2 a C5 por REST, só em leitura». Acrescentar «HTTP para os painéis de sinalização».
+**Legenda:** retirar «REST/HTTPS a partir do gateway» e «C7 lê cópias de C2 a C5 por REST, só em leitura». Acrescentar «HTTP para o emulador de sinalização».
 
 ### 8.2. Diagrama de implementação (página 44)
 
@@ -347,9 +337,9 @@ O esquema `controlo` guarda os pedidos já processados pelo C9, para um pedido r
 **Novo, em substituição do segundo e do terceiro pontos e do parágrafo «Não existe nenhum caminho de saída…»:**
 
 > - Servidor de aplicação Linux com um ambiente Docker Compose e uma rede interna, onde corre um contentor por componente (C0 a C9, com duas instâncias do C9), o intermediário Kafka e duas instâncias MySQL: a operacional, com esquemas por domínio, e a de simulação.
-> - Caminhos de comunicação com o protocolo em estereótipo: «HTTPS» entre o Gestor ou o terminal do condutor e o gateway, «UDP/HTTP» entre os dispositivos e a aquisição, «Kafka» entre os componentes e o intermediário, «SQL» entre o C9 e a base operacional e entre o C7 e a base de simulação, e «HTTP» entre o C8 e os painéis de sinalização.
+> - Caminhos de comunicação com o protocolo em estereótipo: «HTTPS» entre o Gestor ou o terminal do condutor e o gateway, «UDP/HTTP» entre os dispositivos e a aquisição, «Kafka» entre os componentes e o intermediário, «SQL» entre o C9 e a base operacional e entre o C7 e a base de simulação, e «HTTP» entre o C8 e o emulador de sinalização.
 >
-> Não existe nenhum caminho de saída do servidor para as cancelas ou para os sensores. A única saída para equipamento parte do C8 e termina nos painéis de sinalização, o que torna o RNF12 verificável no próprio diagrama. Os protocolos dos sensores reais, dos painéis e do terminal do condutor continuam por confirmar com o CCTB.
+> Não existe nenhum caminho de saída do servidor para as cancelas, para os sensores ou para outro equipamento físico, o que torna o RNF12 verificável no próprio diagrama. Os pedidos de sinalização partem do C8 e terminam no emulador. Os protocolos dos sensores reais e do terminal do condutor continuam por confirmar com o CCTB.
 
 O protótipo suporta HTTPS no gateway, mas a demonstração corre em HTTP, em `localhost`. Se o relatório mostrar capturas, convém dizê-lo.
 
@@ -417,9 +407,9 @@ A tabela do envelope, nova na secção 6, fica entre a 5 e a 6. Para não renume
 
 **Novo, os dois últimos parágrafos:**
 
-> A arquitetura foi concretizada num protótipo funcional, que cobre a monitorização, a alocação, a previsão, os indicadores e alertas, a simulação e a sinalização. Os dados usados são fictícios e os equipamentos são simulados.
+> A arquitetura foi concretizada num protótipo funcional, que cobre a monitorização, a alocação, a previsão, os indicadores e alertas, a simulação e a sinalização simulada dos cais. Os dados usados são fictícios e os equipamentos são simulados.
 >
-> Como trabalho futuro, considera-se relevante ligar o sistema a sensores e a painéis reais, confirmar com o CCTB os protocolos e o acesso às escalas, avaliar a interface com utilizadores e testar o sistema com dados representativos do terminal.
+> Como trabalho futuro, considera-se relevante ligar o sistema a sensores reais, confirmar com o CCTB os protocolos e o acesso às escalas, avaliar a interface com utilizadores e testar o sistema com dados representativos do terminal. A ligação a painéis de sinalização reais obrigaria a rever o RNF12.
 
 Na página 46, trocar «implementáveis na fase seguinte» por «usadas no protótipo».
 

@@ -88,7 +88,7 @@ docker compose --profile teste up -d --no-deps simulador
 
 **Fazer:** em **Alocações**, carrega em **Confirmar**. Tem de ser antes do minuto 8, a hora de chegada do S011. Mostra depois o **Condutor** e os **Painéis**.
 
-**Dizer:** «A decisão é humana e fica registada com o utilizador (RNF04): é o nível da *sabedoria*. O sistema só comanda painéis de sinalização, nunca cancelas (RNF12).»
+**Dizer:** «A decisão é humana e fica registada com o utilizador (RNF04): é o nível da *sabedoria*. O pedido de sinalização vai para um emulador e a ação no mundo físico é simulada: nenhum equipamento real recebe comandos (RNF12).»
 
 **Ver:** a proposta desaparece e o S011 fica no CAIS04, decidido por `gestor`. Em até 10 segundos, o condutor vê «Serviço S011 → CAIS04». SINAL-CAIS04 passa a ATRIBUIDO, S011. O alerta resolve-se.
 
