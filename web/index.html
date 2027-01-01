@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TwinPark — Gestor</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
+
+  <!-- Ecrã de login: visível quando GET /api/eu dá 401. -->
+  <section id="ecra-login" class="ecra-login" hidden>
+    <form id="form-login" class="cartao login" novalidate>
+      <h1>TwinPark</h1>
+      <p class="subtitulo">Centro Coordenador de Transportes de Braga (dados fictícios)</p>
+      <label for="login-utilizador">Utilizador</label>
+      <input id="login-utilizador" name="utilizador" autocomplete="username" required>
+      <label for="login-palavra-passe">Palavra-passe</label>
+      <input id="login-palavra-passe" name="palavra_passe" type="password" autocomplete="current-password" required>
+      <p id="login-erro" class="erro" role="alert"></p>
+      <button type="submit" class="primario">Entrar</button>
+    </form>
+  </section>
+
+  <div id="aplicacao" hidden>
+    <header class="cabecalho">
+      <div class="marca">TwinPark <span class="subtitulo">Gestor</span></div>
+      <nav aria-label="Secções">
+        <ul class="abas">
+          <li><a href="#mapa" data-aba="mapa">Mapa</a></li>
+          <li><a href="#alocacoes" data-aba="alocacoes">Alocações <span id="badge-propostas" class="badge" hidden></span></a></li>
+          <li><a href="#alertas" data-aba="alertas">Alertas <span id="badge-alertas" class="badge" hidden></span></a></li>
+          <li><a href="#indicadores" data-aba="indicadores">Indicadores</a></li>
+          <li><a href="#topologia" data-aba="topologia">Topologia</a></li>
+          <li><a href="#anomalias" data-aba="anomalias">Anomalias</a></li>
+          <li><a href="#simulacao" data-aba="simulacao">Simulação</a></li>
+        </ul>
+      </nav>
+      <div class="sessao">
+        <span id="ligacao" class="ligacao a-religar" role="status"><span class="ponto" aria-hidden="true"></span><span class="texto">a ligar…</span></span>
+        <span id="eu-utilizador" class="utilizador"></span>
+        <span id="eu-papel" class="papel"></span>
+        <button id="botao-sair" type="button">Sair</button>
+      </div>
+    </header>
+
+    <!-- Alertas novos, anunciados pelos leitores de ecrã sem interromper. -->
+    <div id="alertas-novos" class="alertas-novos" aria-live="polite"></div>
+
+    <main id="conteudo" tabindex="-1">
+      <section id="vista-mapa" class="vista" data-vista="mapa" aria-labelledby="t-mapa">
+        <h1 id="t-mapa">Mapa</h1>
+        <div id="mapa-resumo" class="resumo"></div>
+        <div id="mapa-legenda" class="legenda" aria-label="Legenda"></div>
+        <div id="mapa-zonas"></div>
+      </section>
+
+      <section id="vista-alocacoes" class="vista" data-vista="alocacoes" aria-labelledby="t-alocacoes" hidden>
+        <h1 id="t-alocacoes">Alocações</h1>
+        <section class="destaque" aria-labelledby="t-propostas">
+          <h2 id="t-propostas">Propostas de realocação</h2>
+          <p id="alocacoes-erro" class="erro" role="alert"></p>
+          <div id="alocacoes-propostas"></div>
+        </section>
+        <h2>Atribuições ativas e em curso</h2>
+        <div id="alocacoes-ativas"></div>
+      </section>
+
+      <section id="vista-alertas" class="vista" data-vista="alertas" aria-labelledby="t-alertas" hidden>
+        <h1 id="t-alertas">Alertas</h1>
+        <label class="em-linha"><input id="alertas-resolvidos" type="checkbox"> Mostrar os resolvidos</label>
+        <p id="alertas-erro" class="erro" role="alert"></p>
+        <div id="alertas-lista"></div>
+      </section>
+
+      <section id="vista-indicadores" class="vista" data-vista="indicadores" aria-labelledby="t-indicadores" hidden>
+        <h1 id="t-indicadores">Indicadores</h1>
+        <div id="indicadores-cartoes" class="cartoes"></div>
+        <h2>Previsão de ocupação</h2>
+        <div id="indicadores-previsao"></div>
+        <section class="so-gestor" aria-labelledby="t-exportacao">
+          <h2 id="t-exportacao">Exportar dados</h2>
+          <p class="meta">As viaturas saem com pseudónimo. Cada exportação e cada descarga ficam registadas.</p>
+          <form id="exportacao-form" class="filtros">
+            <label>Dados
+              <select name="tipo">
+                <option value="MOVIMENTOS">Movimentos</option>
+                <option value="INDICADORES">Indicadores</option>
+                <option value="ANOMALIAS">Anomalias</option>
+              </select>
+            </label>
+            <label>Formato
+              <select name="formato"><option>CSV</option><option>JSON</option></select>
+            </label>
+            <label>Período
+              <select name="horas">
+                <option value="1">Última hora</option>
+                <option value="24">Último dia</option>
+                <option value="168">Última semana</option>
+                <option value="744">Últimos 31 dias</option>
+              </select>
+            </label>
+            <button type="submit" class="primario">Exportar</button>
+          </form>
+          <p id="exportacao-erro" class="erro" role="alert"></p>
+          <p id="exportacao-resultado" class="ok" role="status"></p>
+        </section>
+      </section>
+
+      <section id="vista-topologia" class="vista" data-vista="topologia" aria-labelledby="t-topologia" hidden>
+        <h1 id="t-topologia">Topologia</h1>
+        <p id="topologia-erro" class="erro" role="alert"></p>
+        <p id="topologia-ok" class="ok" role="status"></p>
+        <div class="acoes so-gestor">
+          <button id="topologia-novo-espaco" type="button">Criar espaço</button>
+          <button id="topologia-nova-fonte" type="button">Criar fonte</button>
+          <button id="topologia-recarregar" type="button">Recarregar</button>
+        </div>
+        <div id="topologia-formulario"></div>
+        <h2>Espaços</h2>
+        <div id="topologia-espacos"></div>
+        <h2>Fontes</h2>
+        <div id="topologia-fontes"></div>
+      </section>
+
+      <section id="vista-anomalias" class="vista" data-vista="anomalias" aria-labelledby="t-anomalias" hidden>
+        <h1 id="t-anomalias">Anomalias</h1>
+        <form id="anomalias-filtros" class="filtros">
+          <label>Fonte <input name="fonte" list="lista-fontes" autocomplete="off"></label>
+          <datalist id="lista-fontes"></datalist>
+          <label>Motivo
+            <select name="motivo">
+              <option value="">(todos)</option>
+            </select>
+          </label>
+          <label>Desde <input name="desde" type="datetime-local" step="1"></label>
+          <label>Até <input name="ate" type="datetime-local" step="1"></label>
+          <label>Máximo <input name="limite" type="number" min="1" max="500" value="100"></label>
+          <button type="submit" class="primario">Filtrar</button>
+        </form>
+        <p id="anomalias-erro" class="erro" role="alert"></p>
+        <div id="anomalias-tabela"></div>
+      </section>
+
+      <section id="vista-simulacao" class="vista" data-vista="simulacao" aria-labelledby="t-simulacao" hidden>
+        <h1 id="t-simulacao">Simulação</h1>
+        <p class="meta">Experimentar um «e se» a partir de uma fotografia do terminal. Nada do que aqui se faz altera o estado real.</p>
+        <form id="simulacao-referencia-form" class="filtros so-gestor">
+          <label>Nome da fotografia <input name="nome" required maxlength="100"></label>
+          <button type="submit">Fotografar o terminal agora</button>
+        </form>
+        <p id="simulacao-referencia-erro" class="erro" role="alert"></p>
+        <p id="simulacao-referencia-ok" class="ok" role="status"></p>
+        <form id="simulacao-form" class="cartao formulario so-gestor">
+          <h2 id="simulacao-form-titulo">Novo cenário</h2>
+          <label>Nome <input name="nome" required maxlength="100"></label>
+          <label>Fotografia de partida <select name="referencia_id" required></select></label>
+          <label>Duração
+            <select name="duracao">
+              <option value="1h0m0s">1 hora</option>
+              <option value="4h0m0s" selected>4 horas</option>
+              <option value="12h0m0s">12 horas</option>
+              <option value="24h0m0s">24 horas</option>
+            </select>
+          </label>
+          <label>Semente <input name="semente" type="number" step="1" value="42" required></label>
+          <label>Multiplicador de chegadas <input name="multiplicador_chegadas" type="number" step="0.1" min="0.1" max="10" value="1" required></label>
+          <label>Partidas com atraso (%) <input name="atraso_pct" type="number" step="1" min="0" max="100" value="0" required></label>
+          <label>Atraso médio (minutos) <input name="atraso_min" type="number" step="1" min="0" max="120" value="5" required></label>
+          <fieldset>
+            <legend>Cais fechados</legend>
+            <div id="simulacao-cais" class="opcoes"></div>
+          </fieldset>
+          <p id="simulacao-erro" class="erro" role="alert"></p>
+          <p id="simulacao-ok" class="ok" role="status"></p>
+          <div class="opcoes">
+            <button type="submit" class="primario">Criar cenário</button>
+            <button type="button" id="simulacao-cancelar" hidden>Cancelar a versão nova</button>
+          </div>
+        </form>
+        <h2>Cenários</h2>
+        <p id="simulacao-lista-erro" class="aviso" role="status"></p>
+        <div id="simulacao-lista"></div>
+        <h2>Comparar cenários</h2>
+        <form id="simulacao-comparar-form" class="filtros">
+          <label>Cenário A <select name="a" required></select></label>
+          <label>Cenário B <select name="b" required></select></label>
+          <button type="submit">Comparar</button>
+        </form>
+        <p id="simulacao-comparar-erro" class="erro" role="alert"></p>
+        <div id="simulacao-comparacao" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="detalhe" aria-labelledby="detalhe-titulo">
+    <h2 id="detalhe-titulo"></h2>
+    <div id="detalhe-corpo"></div>
+    <form method="dialog"><button class="primario">Fechar</button></form>
+  </dialog>
+</body>
+</html>

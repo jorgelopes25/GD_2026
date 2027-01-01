@@ -1,0 +1,7 @@
+{
+  "tipo": "ATUADOR",
+  "id": "PAINEL-CAIS03",
+  "versao": 1,
+  "removido": false,
+  "dados": {"atuador_id": "PAINEL-CAIS03", "tipo": "SINALIZACAO", "espaco_id": "CAIS03", "ativo": true}
+}

@@ -32,4 +32,6 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
-.env
+
+# Saída dos testes de integração (logs do Compose)
+teste/integracao/saida/

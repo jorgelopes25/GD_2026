@@ -1,0 +1,13 @@
+# Compose de teste (T36): junta-se ao compose.yaml, só nos testes de integração.
+#   docker compose -f compose.yaml -f teste/integracao/compose.teste.yaml ...
+# O script scripts/test_integracao.sh põe os dois ficheiros em COMPOSE_FILE.
+
+services:
+  c2-estado-virtual:
+    environment:
+      # Limiares curtos, para o TestFonteIndisponivel não esperar 5 min. Com os heartbeats de 30 s do cenário de
+      # demonstração, 45 s ainda não marca nenhum sensor saudável como DESATUALIZADO.
+      LIMIARES_SYNC: "SENSOR_VAGA=45s/90s"
+      # O TestReconstrucao arranca o C2 com RECONSTRUIR=true CONFIRMAR_RECONSTRUCAO=sim e depois volta ao normal.
+      RECONSTRUIR: ${RECONSTRUIR:-false}
+      CONFIRMAR_RECONSTRUCAO: ${CONFIRMAR_RECONSTRUCAO:-}

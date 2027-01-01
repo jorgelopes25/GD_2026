@@ -1,0 +1,20 @@
+{
+  "tipo": "ATRIBUICAO",
+  "atribuicao": {
+    "atribuicao_id": "AT-0001",
+    "servico_id": "S010",
+    "espaco_id": "CAIS03",
+    "inicio_previsto": "2026-12-17T10:30:00.000Z",
+    "fim_previsto": "2026-12-17T10:45:00.000Z",
+    "estado": "ATIVA",
+    "motivo": "cais preferido livre",
+    "substitui_id": null,
+    "ocupado_desde": null,
+    "decidido_por": "sistema",
+    "decidido_em": "2026-12-17T10:30:00.123Z"
+  },
+  "espaco_id": "CAIS03",
+  "servico_id": "S010",
+  "descricao": "Atribuição inicial ao cais preferido",
+  "ocorrido_em": "2026-12-17T10:30:00.123Z"
+}

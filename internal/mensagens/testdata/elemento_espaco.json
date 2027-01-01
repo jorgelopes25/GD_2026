@@ -1,0 +1,16 @@
+{
+  "tipo": "ESPACO",
+  "id": "CAIS03",
+  "versao": 1,
+  "removido": false,
+  "dados": {
+    "espaco_id": "CAIS03",
+    "tipo": "CAIS",
+    "designacao": "Cais 3",
+    "zona": "Norte",
+    "capacidade": 1,
+    "comprimento_max_m": 12.5,
+    "tipos_viatura": ["URBANO", "INTERURBANO"],
+    "estado_operacional": "ATIVO"
+  }
+}

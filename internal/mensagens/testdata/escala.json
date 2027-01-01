@@ -1,0 +1,10 @@
+{
+  "servico_id": "S010",
+  "viatura_id": "VIA-0042",
+  "tipo_viatura": "URBANO",
+  "comprimento_m": 12.0,
+  "espaco_preferido": "CAIS03",
+  "chegada_prevista": "2026-12-17T10:30:00.000Z",
+  "partida_prevista": "2026-12-17T10:45:00.000Z",
+  "recebida_em": "2026-12-17T10:30:00.123Z"
+}

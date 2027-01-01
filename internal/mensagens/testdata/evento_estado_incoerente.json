@@ -1,0 +1,9 @@
+{
+  "evento_id": "EV-000126",
+  "fonte_id": "SENSOR-CAIS01",
+  "espaco_id": "CAIS01",
+  "viatura_id": null,
+  "tipo_evento": "OCUPACAO",
+  "estado": "LIVRE",
+  "timestamp": "2026-12-17T10:30:00.123Z"
+}

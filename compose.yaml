@@ -1,12 +1,30 @@
-# Pentágono TwinPark — infraestrutura do protótipo (Momento 3)
-# Arranque:  docker compose up -d
-# Estado:    docker compose ps
-# Paragem:   docker compose down        (apaga também os dados: docker compose down -v)
+# Pentágono TwinPark — infraestrutura e serviços (Momento 3)
+# Segredos:        bash scripts/segredos_kafka.sh   (uma vez: põe no .env as palavras-passe do Kafka)
+# Tudo:            docker compose up -d --build     (infraestrutura e serviços Go)
+# Simulador:       docker compose --profile teste up -d --build      (simulador e emulador do gateway)
+# Estado:          docker compose ps
+# Paragem:         docker compose down        (apaga também os dados: docker compose down -v)
 #
-# Nesta primeira etapa a autenticação SASL/TLS e as ACL do Kafka estão desligadas;
-# ativam-se num passo próprio (secção 7.6 e Tabela 28 do relatório).
+# O Kafka pede utilizador e palavra-passe (SASL/SCRAM) e só deixa cada serviço usar os seus tópicos (ACL).
+# Ver docs/seguranca_kafka.md.
 
 name: pentagono-twinpark
+
+# Âncora comum a todos os serviços Go: reinício, variáveis comuns, dependência do Kafka e /saude.
+x-servico-go: &servico-go
+  restart: unless-stopped
+  environment: &env-comum
+    KAFKA_BROKERS: kafka:9092
+    NIVEL_LOG: info
+    PORTA_SAUDE: "8000"
+  depends_on:
+    kafka-init: { condition: service_completed_successfully }
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:8000/saude"]
+    interval: 10s
+    timeout: 3s
+    retries: 6
+    start_period: 15s
 
 services:
   kafka:
@@ -18,12 +36,22 @@ services:
       CLUSTER_ID: "GmDEarrzQ8-tBviyN5mqRg"
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller          # um só nó KRaft (Tabela A7)
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_LISTENERS: INTERNA://:9092,CONTROLLER://:9093,EXTERNA://:9094
-      KAFKA_ADVERTISED_LISTENERS: INTERNA://kafka:9092,EXTERNA://localhost:9094
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNA:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNA:PLAINTEXT
+      # CONTROLLER e INTERBROKER não têm autenticação, por isso só escutam em 127.0.0.1, dentro do contentor. São do
+      # próprio broker e dos comandos de administração (kafka-init, healthcheck, scripts/kafka.sh).
+      # INTERNA (serviços) e EXTERNA (Mac) exigem SASL/SCRAM.
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@127.0.0.1:9093
+      KAFKA_LISTENERS: INTERBROKER://127.0.0.1:9091,INTERNA://:9092,CONTROLLER://127.0.0.1:9093,EXTERNA://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERBROKER://127.0.0.1:9091,INTERNA://kafka:9092,EXTERNA://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERBROKER:PLAINTEXT,INTERNA:SASL_PLAINTEXT,EXTERNA:SASL_PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNA
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERBROKER
+      KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+      KAFKA_LISTENER_NAME_INTERNA_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      KAFKA_LISTENER_NAME_EXTERNA_SCRAM___SHA___512_SASL_JAAS_CONFIG: org.apache.kafka.common.security.scram.ScramLoginModule required;
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+      # ANONYMOUS é quem entra pelos dois listeners sem autenticação, ou seja, só o próprio broker (D14).
+      KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
       KAFKA_NUM_PARTITIONS: 2                          # política: 2 partições iniciais (Anexo A.8)
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"         # só existem os tópicos da Tabela 28
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -34,21 +62,33 @@ services:
     volumes:
       - dados-kafka:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9091 > /dev/null 2>&1"]
       interval: 10s
       timeout: 10s
       retries: 12
       start_period: 20s
     restart: unless-stopped
 
-  kafka-init:                  # cria os tópicos e termina
+  kafka-init:                  # cria os tópicos, os utilizadores e as ACL, e termina
     image: apache/kafka:4.3.1
+    network_mode: "service:kafka"      # partilha a rede do broker: é o que lhe dá acesso ao listener INTERBROKER
     depends_on:
       kafka:
         condition: service_healthy
-    entrypoint: ["/bin/bash", "/scripts/criar_topicos.sh"]
+    entrypoint: ["/bin/bash", "/scripts/iniciar_kafka.sh"]
     environment:
-      BOOTSTRAP: kafka:9092
+      BOOTSTRAP: 127.0.0.1:9091
+      KAFKA_SENHA_ADMIN: ${KAFKA_SENHA_ADMIN}
+      KAFKA_SENHA_C0_GATEWAY: ${KAFKA_SENHA_C0_GATEWAY}
+      KAFKA_SENHA_C1_AQUISICAO: ${KAFKA_SENHA_C1_AQUISICAO}
+      KAFKA_SENHA_C2_ESTADO_VIRTUAL: ${KAFKA_SENHA_C2_ESTADO_VIRTUAL}
+      KAFKA_SENHA_C3_TOPOLOGIA: ${KAFKA_SENHA_C3_TOPOLOGIA}
+      KAFKA_SENHA_C4_ALOCACAO: ${KAFKA_SENHA_C4_ALOCACAO}
+      KAFKA_SENHA_C5_PREVISAO: ${KAFKA_SENHA_C5_PREVISAO}
+      KAFKA_SENHA_C6_GESTAO_INDICADORES: ${KAFKA_SENHA_C6_GESTAO_INDICADORES}
+      KAFKA_SENHA_C7_SIMULACAO: ${KAFKA_SENHA_C7_SIMULACAO}
+      KAFKA_SENHA_C8_ATUACAO: ${KAFKA_SENHA_C8_ATUACAO}
+      KAFKA_SENHA_C9_ACESSO_DADOS: ${KAFKA_SENHA_C9_ACESSO_DADOS}
     volumes:
       - ./scripts:/scripts:ro
     restart: "no"
@@ -92,21 +132,171 @@ services:
     restart: unless-stopped
 
   # ---------------------------------------------------------------------------
-  # Serviços Go (descomentar à medida que forem implementados).
-  # Todos usam o mesmo Dockerfile, com o nome da pasta em cmd/ como SERVICO.
+  # Serviços Go. Todos usam o mesmo Dockerfile, com o nome da pasta em cmd/ como SERVICO.
+  # Cada um entra no Kafka com o seu utilizador (KAFKA_UTILIZADOR); o simulador e o emulador não usam o Kafka.
+  # Perfil "teste": simulador e emulador, usados só nos testes e na demonstração.
   # ---------------------------------------------------------------------------
-  # c9-acesso-dados:
-  #   build: { context: ., args: { SERVICO: c9-acesso-dados } }
-  #   environment:
-  #     KAFKA_BROKERS: kafka:9092
-  #     MYSQL_DSN: c9:${C9_DB_PASSWORD}@tcp(mysql-operacional:3306)/?parseTime=true
-  #   depends_on:
-  #     kafka-init: { condition: service_completed_successfully }
-  #     mysql-operacional: { condition: service_healthy }
-  #   deploy: { replicas: 2 }          # 2 instâncias iniciais (Tabela A7)
-  #   restart: unless-stopped
+  c0-gateway:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c0-gateway } }
+    ports:
+      - "8080:8080"
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c0-gateway
+      KAFKA_SENHA: ${KAFKA_SENHA_C0_GATEWAY}
+      PORTA_HTTP: "8080"
+      GESTOR_UTILIZADOR: ${GESTOR_UTILIZADOR}
+      GESTOR_PALAVRA_PASSE: ${GESTOR_PALAVRA_PASSE}
+      SESSAO_INATIVIDADE: 15m
+      DIR_EXPORTACOES: /dados/exportacoes
+    volumes:
+      - exportacoes:/dados/exportacoes:ro
+
+  c1-aquisicao:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c1-aquisicao } }
+    ports:
+      - "8081:8081"            # HTTP POST /eventos
+      - "9000:9000/udp"        # eventos JSON
+      - "9001:9001/udp"        # ZIG SIM
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c1-aquisicao
+      KAFKA_SENHA: ${KAFKA_SENHA_C1_AQUISICAO}
+      PORTA_HTTP: "8081"
+      PORTA_UDP: "9000"
+      PORTA_UDP_ZIGSIM: "9001"
+      URL_ESCALAS: http://simulador:8090/escalas
+      FICHEIRO_GEOFENCE: /dados/geofence.json
+      SEGREDO_PSEUDONIMIZACAO: ${SEGREDO_PSEUDONIMIZACAO}
+    volumes:
+      - ./dados:/dados:ro
+
+  c2-estado-virtual:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c2-estado-virtual } }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c2-estado-virtual
+      KAFKA_SENHA: ${KAFKA_SENHA_C2_ESTADO_VIRTUAL}
+      LIMIARES_SYNC: "SENSOR_VAGA=90s/300s"
+
+  c3-topologia:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c3-topologia } }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c3-topologia
+      KAFKA_SENHA: ${KAFKA_SENHA_C3_TOPOLOGIA}
+      FICHEIRO_TOPOLOGIA: /dados/topologia_referencia.json
+    volumes:
+      - ./dados:/dados:ro
+
+  c4-alocacao:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c4-alocacao } }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c4-alocacao
+      KAFKA_SENHA: ${KAFKA_SENHA_C4_ALOCACAO}
+      PERIODO_ALOCACAO: 15s
+      HORIZONTE_ALOCACAO: 10m
+      HORIZONTE_CONFLITO: 5m
+      SINALIZACAO_ATIVA: "true"
+      VALIDADE_COMANDO: 60s
+
+  c5-previsao:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c5-previsao } }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c5-previsao
+      KAFKA_SENHA: ${KAFKA_SENHA_C5_PREVISAO}
+      PERIODO_PREVISAO: 30s
+      HORIZONTES: 15m,30m,60m
+      LIMIAR_SATURACAO: "0.9"
+
+  c6-gestao-indicadores:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c6-gestao-indicadores } }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c6-gestao-indicadores
+      KAFKA_SENHA: ${KAFKA_SENHA_C6_GESTAO_INDICADORES}
+      PERIODO_INDICADORES: 30s
+      JANELA_INDICADORES: 60m
+      DIR_EXPORTACOES: /dados/exportacoes
+      PRAZO_CONSERVACAO_DIAS: "30"
+    volumes:
+      - exportacoes:/dados/exportacoes
+
+  c7-simulacao:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c7-simulacao } }
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      mysql-simulacao: { condition: service_healthy }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c7-simulacao
+      KAFKA_SENHA: ${KAFKA_SENHA_C7_SIMULACAO}
+      MYSQL_DSN_SIMULACAO: "c7:${C7_DB_PASSWORD}@tcp(mysql-simulacao:3306)/simulacao?parseTime=true&loc=UTC"
+
+  c8-atuacao:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c8-atuacao } }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c8-atuacao
+      KAFKA_SENHA: ${KAFKA_SENHA_C8_ATUACAO}
+      URL_EMULADOR: http://emulador-gateway:8095
+
+  c9-acesso-dados:
+    <<: *servico-go
+    build: { context: ., args: { SERVICO: c9-acesso-dados } }
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      mysql-operacional: { condition: service_healthy }
+    environment:
+      <<: *env-comum
+      KAFKA_UTILIZADOR: c9-acesso-dados
+      KAFKA_SENHA: ${KAFKA_SENHA_C9_ACESSO_DADOS}
+      MYSQL_DSN: "c9:${C9_DB_PASSWORD}@tcp(mysql-operacional:3306)/?parseTime=true&loc=UTC&multiStatements=false"
+    deploy: { replicas: 2 }          # 2 instâncias iniciais (Tabela A7)
+
+  simulador:
+    <<: *servico-go
+    restart: "no"                    # corre o cenário uma vez; com reinício, a demonstração recomeçava sozinha
+    profiles: [teste]
+    build: { context: ., args: { SERVICO: simulador } }
+    ports:
+      - "8090:8090"
+    environment:
+      <<: *env-comum
+      URL_C1: http://c1-aquisicao:8081
+      CENARIO: /cenarios/demo.json
+      SEMENTE: "42"
+      SAIDA_RESUMO: /tmp/resumo_simulacao.json   # o utilizador da imagem não pode escrever em /
+    volumes:
+      - ./cenarios:/cenarios:ro
+      - ./dados:/dados:ro
+
+  emulador-gateway:
+    <<: *servico-go
+    profiles: [teste]
+    build: { context: ., args: { SERVICO: emulador-gateway } }
+    ports:
+      - "8095:8095"
+    environment:
+      <<: *env-comum
+      PORTA_HTTP: "8095"
+      FALHA_PCT: "5"
+      ATRASO_MS: "200"
+      SEMENTE: "1"
 
 volumes:
   dados-kafka:
   dados-mysql-operacional:
   dados-mysql-simulacao:
+  exportacoes:

@@ -1,0 +1,12 @@
+{
+  "alerta_id": "AL-0001",
+  "regra_id": "CONFLITO_CAIS",
+  "regra_versao": 1,
+  "severidade": "AVISO",
+  "referencia": "CAIS03",
+  "titulo": "Conflito no CAIS03",
+  "descricao": "S010 ocupa o CAIS03 para além da hora prevista",
+  "estado": "ATIVO",
+  "emitido_em": "2026-12-17T10:30:00.123Z",
+  "alterado_em": "2026-12-17T10:30:00.123Z"
+}

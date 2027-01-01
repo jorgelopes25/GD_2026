@@ -1,0 +1,55 @@
+# Verificação automática: formatação, go vet, compilação e testes com detetor de corridas.
+# Job "integracao" (T36): testes ponta a ponta com o Compose completo. É lento (cerca de 15 min), por isso só corre
+# em push para main e em pull requests com a etiqueta "integracao".
+name: CI
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+jobs:
+  verificacao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Formatação e go vet
+        run: make lint
+
+      - name: Compilação
+        run: go build ./...
+
+      - name: Testes com detetor de corridas
+        run: go test -race ./...
+
+  integracao:
+    needs: verificacao
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'integracao'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Testes de integração (Compose completo)
+        run: make test-integracao
+
+      - name: Logs do Compose
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-compose
+          path: teste/integracao/saida/
+          if-no-files-found: ignore
