@@ -1,3 +1,10 @@
-.git
-.env
-*.md
+# Só entra na construção o que o Go compila. Assim, mudar a documentação, os scripts ou o SQL não obriga a
+# recompilar os serviços. Uma pasta nova com código Go tem de ser acrescentada aqui.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!web
+**/*.md
+**/*_test.go
